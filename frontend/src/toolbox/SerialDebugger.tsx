@@ -1,17 +1,40 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import type { ToolDefinition } from './catalog';
 import { isNativeHost } from '../bridge/hostBridge';
 import { enumerateSerial, pollSerial, sendSerial, serialPayload, startSerial, stopSerial, type SerialEvent, type SerialOptions, type SerialPort, type SerialSnapshot } from '../bridge/serialBridge';
+import { AskYiyiPanel, type SerialQuote, type SerialCommand } from '../assistant/AskYiyiPanel';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { serialSelection } from './serialSelection';
 import styles from './SerialDebugger.module.scss';
+import ai from './SerialAssistant.module.scss';
 
 type DisplayEvent = SerialEvent & { text: string };
+type Approval = { port: string; baud: number; revision: number; mode: 'text' | 'hex'; ending: string; draft: string; hex: string };
 const defaults: SerialOptions = { port: '', baud: 115200, dataBits: 8, parity: 0, stopBits: 0, flowControl: 0, dtr: true, rts: true };
 const stateLabels = { stopped: '未打开', opening: '打开中', open: '已打开', stopping: '关闭中', error: '连接错误' };
 const decodeHex = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (value) => parseInt(value, 16));
 const timeText = (time: number) => `${new Date(time).toLocaleTimeString('zh-CN', { hour12: false })}.${String(time % 1000).padStart(3, '0')}`;
 const errorText = (error: unknown) => error instanceof Error ? error.message : '操作失败，请重试。';
+const spacedHex = (hex: string) => hex.match(/../g)?.join(' ').toUpperCase() ?? '';
+
+// Native polls do not invalidate chat or a frozen selection. When receiving,
+// each immutable chunk only needs formatting once per display mode.
+const ChatPanel = memo(AskYiyiPanel);
+type LogFormat = { mode: 'text' | 'hex'; showTime: boolean };
+const LogRow = memo(function LogRow({ event, mode, showTime }: LogFormat & { event: DisplayEvent }) {
+  const data = mode === 'hex' && event.dataHex ? spacedHex(event.dataHex) : event.text;
+  const payload = data && (event.kind === 'rx' || event.kind === 'tx');
+  return <div className={styles.logRow}>
+    {showTime && <time>{timeText(event.timestamp)}</time>}
+    <b className={styles[event.kind]}>{event.kind === 'tx' ? 'TX →' : event.kind === 'rx' ? 'RX ←' : event.kind === 'error' ? '错误' : '状态'}</b>
+    <code data-direction={payload ? event.kind : undefined}>{data || (event.byteLength ? `〈${event.byteLength} B，等待 UTF-8 后续字节〉` : '')}</code>
+  </div>;
+});
+const LogRows = memo(function LogRows({ events, mode, showTime }: LogFormat & { events: DisplayEvent[] }) {
+  return <>{events.map(event => <LogRow key={event.id} event={event} mode={mode} showTime={showTime} />)}</>;
+});
 
 /** Exclusive desktop COM workbench. React only prepares bytes; Win32 owns IO off-thread. */
 export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(): void }) {
@@ -19,6 +42,15 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
   const [ports, setPorts] = useState<SerialPort[]>([]);
   const [snapshot, setSnapshot] = useState<SerialSnapshot | null>(null);
   const [events, setEvents] = useState<DisplayEvent[]>([]);
+  const [frozen, setFrozen] = useState<DisplayEvent[] | null>(null);
+  const displayed = frozen ?? events;
+  const [chatOpen, setChatOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [quote, setQuote] = useState<SerialQuote | null>(null);
+  const [aiDraft, setAiDraft] = useState(false);
+  const [approval, setApproval] = useState<Approval | null>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const quoteId = useRef(0);
   const [connectionError, setConnectionError] = useState('');
   const [connectionNotice, setConnectionNotice] = useState(isNativeHost ? '' : '串口功能仅在 Windows 桌面客户端可用。');
   const [sendError, setSendError] = useState('');
@@ -113,11 +145,24 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
     };
   }, []);
 
-  useLayoutEffect(() => { if (follow && tail.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [events, follow, receiveMode, showTime]);
+  useLayoutEffect(() => { if (!frozen && follow && tail.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [displayed, frozen, follow, receiveMode, showTime, chatOpen, expanded]);
   useEffect(() => { if (!ready || encoded.error || !intervalValid) setRepeat(false); }, [ready, encoded.error, intervalValid]);
 
-  const send = async () => {
-    if (!ready || txPending.current || encoded.error) return;
+  // Review is single-use and bound to the bytes, encoding and current connection.
+  const currentApproval = approval && ready && !busy && aiDraft &&
+    approval.revision === sessionRevision.current && approval.port === snapshot?.port && approval.baud === snapshot.baud &&
+    approval.hex === encoded.hex && approval.mode === sendMode && approval.ending === ending && approval.draft === draft;
+  useEffect(() => { if (approval && !currentApproval) setApproval(null); }, [approval, currentApproval]);
+  const send = async (confirmed = false) => {
+    if (!ready || command.current || txPending.current || encoded.error) return;
+    if (aiDraft) {
+      if (!confirmed) {
+        if (snapshot?.port) setApproval({ port: snapshot.port, baud: snapshot.baud, revision: sessionRevision.current, mode: sendMode, ending, draft, hex: encoded.hex });
+        return;
+      }
+      if (!currentApproval) return;
+      setApproval(null);
+    } else if (confirmed) return;
     txPending.current = true; setSending(true);
     const generation = alive.current;
     try { await sendSerial(encoded.hex); if (generation === alive.current) setSendError(''); }
@@ -125,10 +170,10 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
     finally { txPending.current = false; if (generation === alive.current) setSending(false); }
   };
   useEffect(() => {
-    if (!repeat || !ready || !intervalValid || encoded.error) return;
+    if (aiDraft || !repeat || !ready || !intervalValid || encoded.error) return;
     const timer = window.setInterval(() => void send(), Number(interval));
     return () => window.clearInterval(timer);
-  }, [repeat, ready, interval, encoded.hex]);
+  }, [repeat, ready, interval, encoded.hex, aiDraft]);
 
   const toggle = async () => {
     if (command.current || !isNativeHost) return;
@@ -141,7 +186,7 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
         if (!options.port) throw new Error('请选择可用串口。');
         decoders.current = { rx: new TextDecoder('utf-8'), tx: new TextDecoder('utf-8') };
         const result = await startSerial(options);
-        if (generation === alive.current) { setEvents([]); setSnapshot(result.snapshot); }
+        if (generation === alive.current) { setEvents([]); setFrozen(null); setSnapshot(result.snapshot); }
       }
     } catch (reason) { if (generation === alive.current) setConnectionError(errorText(reason)); }
     finally { command.current = false; if (generation === alive.current) setBusy(false); }
@@ -150,17 +195,36 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
   const copy = async () => {
     const generation = alive.current;
     try {
-      await navigator.clipboard.writeText(events.map((event) => `${showTime ? timeText(event.timestamp) + ' ' : ''}${event.kind.toUpperCase()} ${receiveMode === 'hex' && event.dataHex ? event.dataHex.match(/../g)?.join(' ').toUpperCase() : event.text}`).join('\n'));
+      await navigator.clipboard.writeText(displayed.map((event) => `${showTime ? timeText(event.timestamp) + ' ' : ''}${event.kind.toUpperCase()} ${receiveMode === 'hex' && event.dataHex ? spacedHex(event.dataHex) : event.text}`).join('\n'));
       if (generation === alive.current) { setRecordError(''); notify('收发记录已复制。'); }
     } catch { if (generation === alive.current) setRecordError('复制失败，请检查剪贴板权限。'); }
   };
 
-  return <section className={styles.workspace} data-testid="serial-workspace" onKeyDown={(event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.repeat) { event.preventDefault(); void send(); }
-  }}>
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
-    <div className={styles.split}>
-    <div className={styles.controls} data-testid="serial-controls">
+  const closeChat = useCallback(() => { setExpanded(false); setChatOpen(false); }, []);
+  const toggleExpanded = useCallback(() => setExpanded(wasExpanded => !wasExpanded), []);
+  const quoteSelection = () => {
+    if (!log.current) return;
+    try {
+      const selection = serialSelection(log.current, receiveMode);
+      setQuote({ id: ++quoteId.current, ...selection });
+      setChatOpen(true); setRecordError('');
+    } catch (reason) { setRecordError(errorText(reason)); }
+  };
+  const stageCommand = useCallback((suggestion: SerialCommand) => {
+    setRepeat(false); setApproval(null); setAiDraft(true);
+    setDraft(suggestion.text); setSendMode(suggestion.mode); setEnding('none'); setSendError('');
+    closeChat();
+    requestAnimationFrame(() => { editor.current?.focus({ preventScroll: true }); editor.current?.scrollIntoView({ block: 'nearest' }); });
+  }, [closeChat]);
+  return <section className={`${styles.workspace} ${ai.workspace}`} data-testid="serial-workspace" data-chat={chatOpen} data-expanded={expanded}>
+    <div className={ai.toolbar}>
+      <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+      <button className={ai.ask} type="button" onClick={() => chatOpen ? closeChat() : setChatOpen(true)} aria-expanded={chatOpen} aria-controls="serial-chat">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M10 2c0 7-3 10-8 10 5 0 8 3 8 10 0-7 3-10 8-10-5 0-8-3-8-10zM19 2v6m-3-3h6" /></svg>问依依
+      </button>
+    </div>
+    <div className={`${styles.split} ${ai.split}`}>
+    <div className={`${styles.controls} ${ai.controls}`} data-testid="serial-controls">
     <section className={styles.connection} aria-label="串口连接参数">
       <div className={styles.fields}>
         <label className={styles.port}><span>串口</span><div><select aria-label="串口" value={options.port} disabled={locked || !isNativeHost} onChange={(event) => update('port', event.target.value)}><option value="">{ports.length ? '请选择' : '无可用串口'}</option>{ports.map((port) => <option key={port.port} value={port.port}>{port.port}</option>)}</select><button type="button" aria-label="刷新串口" title="刷新串口" disabled={locked || enumerating || !isNativeHost} onClick={() => void refresh()}>↻</button></div></label>
@@ -177,24 +241,69 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
     </section>
     <section className={styles.sendPanel} aria-label="串口发送数据">
       <header><h3>发送数据</h3><div className={styles.sendMode}><div className={styles.segmented}><button type="button" aria-pressed={sendMode === 'text'} onClick={() => { setSendMode('text'); setRepeat(false); }}>文本</button><button type="button" aria-pressed={sendMode === 'hex'} onClick={() => { setSendMode('hex'); setRepeat(false); }}>HEX</button></div><span>{encoded.count} 字节</span></div></header>
-      <textarea aria-label="串口发送内容" value={draft} spellCheck={false} onChange={(event) => { setDraft(event.target.value); setRepeat(false); }} />
+      {aiDraft && <div className={ai.draftNotice}>
+        <span>依依草稿 · 仅单次确认发送</span>
+        <button type="button" onClick={() => { setDraft(''); setAiDraft(false); setSendError(''); editor.current?.focus(); }}>清除草稿</button>
+      </div>}
+      <textarea ref={editor} aria-label="串口发送内容" value={draft} spellCheck={false} onChange={(event) => { setDraft(event.target.value); setRepeat(false); }}
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) {
+            event.preventDefault(); void send();
+          }
+        }} />
       <div className={styles.sendActions}>
         <label className={styles.ending}>行尾<select aria-label="串口行尾" value={ending} disabled={sendMode === 'hex'} onChange={(event) => { setEnding(event.target.value as typeof ending); setRepeat(false); }}><option value="none">不添加</option><option value="cr">CR</option><option value="lf">LF</option><option value="crlf">CRLF</option></select></label>
-        <div className={styles.repeatControl}><label><input type="checkbox" checked={repeat} disabled={!ready || !!encoded.error || !intervalValid} onChange={(event) => setRepeat(event.target.checked)} />循环发送</label><label className={styles.interval}><input type="number" aria-label="串口循环间隔" min="50" max="3600000" value={interval} onChange={(event) => { setIntervalValue(event.target.value); setRepeat(false); }} />ms</label></div>
-        <button className={styles.sendButton} type="button" disabled={!ready || !!encoded.error || sending} onClick={() => void send()}>{sending ? '发送中…' : '发送'}<kbd>Ctrl Enter</kbd></button>
+        <div className={styles.repeatControl}><label><input type="checkbox" checked={repeat} disabled={aiDraft || !ready || !!encoded.error || !intervalValid} onChange={(event) => setRepeat(event.target.checked)} />循环发送</label><label className={styles.interval}><input type="number" aria-label="串口循环间隔" min="50" max="3600000" value={interval} disabled={aiDraft} onChange={(event) => { setIntervalValue(event.target.value); setRepeat(false); }} />ms</label></div>
+        <button className={styles.sendButton} type="button" disabled={!ready || busy || !!encoded.error || sending} onClick={() => void send()}>{sending ? '发送中…' : aiDraft ? '核对发送' : '发送'}<kbd>Ctrl Enter</kbd></button>
       </div>
-      {(sendError || encoded.error || !intervalValid) && <p className={styles.error} role="alert" data-testid="serial-send-feedback">{encoded.error || (!intervalValid ? '循环间隔须为 50–3600000 毫秒。' : '') || sendError}</p>}
+      {(sendError || encoded.error || (!aiDraft && !intervalValid)) && <p className={styles.error} role="alert" data-testid="serial-send-feedback">{encoded.error || (!aiDraft && !intervalValid ? '循环间隔须为 50–3600000 毫秒。' : '') || sendError}</p>}
     </section>
     </div>
-    <section className={styles.logPanel} data-testid="serial-log-panel">
-      <header><h3>收发记录</h3><div className={styles.logTools}><div className={styles.segmented}><button type="button" aria-pressed={receiveMode === 'text'} onClick={() => setReceiveMode('text')}>文本</button><button type="button" aria-pressed={receiveMode === 'hex'} onClick={() => setReceiveMode('hex')}>HEX</button></div><span className={styles.encoding}>UTF-8</span><label><input type="checkbox" checked={showTime} onChange={(event) => setShowTime(event.target.checked)} />时间</label><label><input type="checkbox" checked={follow} onChange={(event) => { setFollow(event.target.checked); tail.current = event.target.checked; }} />自动滚动</label><button type="button" disabled={!events.length} onClick={() => void copy()}>复制</button><button type="button" onClick={() => { setEvents([]); setRecordError(''); notify('界面记录已清空，字节统计继续累计。'); }}>清空</button></div></header>
+    <section className={`${styles.logPanel} ${ai.records}`} data-testid="serial-log-panel">
+      <header>
+        <h3>收发记录</h3>
+        <div className={styles.logTools}>
+          <div className={styles.segmented}>
+            <button type="button" aria-pressed={receiveMode === 'text'} onClick={() => setReceiveMode('text')}>文本</button>
+            <button type="button" aria-pressed={receiveMode === 'hex'} onClick={() => setReceiveMode('hex')}>HEX</button>
+          </div>
+          <label><input type="checkbox" checked={showTime} onChange={(event) => setShowTime(event.target.checked)} />时间</label>
+          <label><input type="checkbox" checked={follow} onChange={(event) => { setFollow(event.target.checked); tail.current = event.target.checked; }} />自动滚动</label>
+          <button type="button" disabled={!displayed.length} onClick={() => void copy()}>复制</button>
+          <button type="button" onClick={() => { setEvents([]); setFrozen(null); setRecordError(''); notify('界面记录已清空，字节统计继续累计。'); }}>清空</button>
+        </div>
+      </header>
+      <div className={ai.recordActions}>
+        <span className={ready ? ai.connected : ''}>{snapshot?.port ? `${snapshot.port} · ` : ''}{stateLabels[state]} · RX {snapshot?.rxBytes ?? 0} B</span>
+        <div>
+          <button type="button" aria-pressed={!!frozen} onClick={() => {
+            if (frozen) tail.current = follow;
+            setFrozen(frozen ? null : events);
+            setRecordError('');
+          }}>{frozen ? '恢复显示' : '暂停显示'}</button>
+          <button type="button" className={ai.ask} disabled={!displayed.length} onMouseDown={(event) => event.preventDefault()} onClick={quoteSelection}>引用到问依依</button>
+        </div>
+      </div>
       {recordError && <p className={styles.error} role="alert" data-testid="serial-record-feedback">{recordError}</p>}
       <div ref={log} role="log" aria-label="串口收发记录" aria-live="off" className={styles.log} onScroll={() => { if (log.current) tail.current = log.current.scrollHeight - log.current.scrollTop - log.current.clientHeight < 24; }}>
-        {!events.length && <div className={styles.empty}>{ready ? '等待串口数据' : '打开串口后查看收发记录'}</div>}
-        {events.map((event) => <div className={styles.logRow} key={event.id}>{showTime && <time>{timeText(event.timestamp)}</time>}<b className={styles[event.kind]}>{event.kind === 'tx' ? 'TX →' : event.kind === 'rx' ? 'RX ←' : event.kind === 'error' ? '错误' : '状态'}</b><code>{receiveMode === 'hex' && event.dataHex ? event.dataHex.match(/../g)?.join(' ').toUpperCase() : event.text || (event.byteLength ? `〈${event.byteLength} B，等待 UTF-8 后续字节〉` : '')}</code></div>)}
+        {!displayed.length && <div className={styles.empty}>{frozen ? '已暂停显示' : ready ? '等待串口数据' : '打开串口后查看收发记录'}</div>}
+        <LogRows events={displayed} mode={receiveMode} showTime={showTime} />
       </div>
     </section>
+    <div className={ai.panel} id="serial-chat" hidden={!chatOpen}>
+      <ChatPanel open={chatOpen} expanded={expanded} onClose={closeChat} onToggleExpand={toggleExpanded} quote={quote} onUseCommand={stageCommand} />
     </div>
+    </div>
+    <ConfirmDialog open={!!approval} title="确认发送到串口？" confirmLabel="确认发送一次" size="wide"
+      confirmDisabled={!currentApproval || sending} onCancel={() => setApproval(null)} onConfirm={() => void send(true)}>
+      {approval && <dl>
+        <dt>目标设备</dt><dd>{approval.port} · {approval.baud} 波特</dd>
+        <dt>编码 / 行尾</dt><dd>{approval.mode === 'hex' ? 'HEX' : 'UTF-8'} · {approval.mode === 'hex' || approval.ending === 'none' ? '不添加' : approval.ending.toUpperCase()}</dd>
+        <dt>发送次数</dt><dd>仅 1 次 · {approval.hex.length / 2} 字节</dd>
+        {approval.mode === 'text' && <><dt>文本内容</dt><dd className={ai.confirmData}>{approval.draft}</dd></>}
+        <dt>实际发送字节</dt><dd className={ai.confirmData}>{spacedHex(approval.hex)}</dd>
+      </dl>}
+    </ConfirmDialog>
     <ActionToast toast={toast} onDismiss={dismiss} />
   </section>;
 }

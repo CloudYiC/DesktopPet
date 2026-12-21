@@ -10,7 +10,8 @@ async function addFixture(context) {
     const serial = { state: 'stopped', port: '', baud: 115200, dataBits: 8, parity: 0, stopBits: 0, flowControl: 0, rxBytes: 0, txBytes: 0, lastError: '' };
     const mqtt = { state: 'stopped', brokerHost: '127.0.0.1', brokerPort: 1883, clientId: 'cloudyi-01', tls: false, sessionPresent: false, subscriptions: [], rxMessages: 0, rxBytes: 0, txMessages: 0, txBytes: 0, lastError: '' };
     const modbus = { state: 'stopped', transport: 'tcp', pending: false, error: '', result: null };
-    const f = window.__deviceFixture = { requests: [], clipboard: [], serial, mqtt, modbus, serialEvents: [], mqttEvents: [], modbusLogs: [], sequence: 0, fail: '' };
+    const f = window.__deviceFixture = { requests: [], clipboard: [], serial, mqtt, modbus, serialEvents: [], mqttEvents: [], modbusLogs: [], sequence: 0, fail: '',
+      ai: { enabled: true, baseUrl: 'https://fixture.invalid/v1', model: 'fixture', revision: '1', hasKey: false } };
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => {
       if (f.clipboardFailure) throw new Error('Synthetic clipboard denied');
       f.clipboard.push(text);
@@ -27,12 +28,17 @@ async function addFixture(context) {
           return;
         }
         const [prefix, action] = request.type.split('.');
-        if (!['serial', 'mqtt', 'modbus'].includes(prefix)) return;
+        if (!['serial', 'mqtt', 'modbus', 'ask'].includes(prefix)) return;
         const p = request.payload || {};
         setTimeout(() => {
           let result = {}, error = '';
           if (f.fail && !['poll', 'ports', 'enumerate', 'stop'].includes(action)) { error = f.fail; f.fail = ''; }
-          else if (prefix === 'serial') {
+          else if (prefix === 'ask') {
+            if (action === 'save') f.ai = { enabled:p.enabled, baseUrl:p.baseUrl, model:p.model, revision:String(Number(f.ai.revision)+1),
+              hasKey:!!p.apiKey || (!p.clearKey && f.ai.hasKey) };
+            if (action === 'get' || action === 'save') result = { ...f.ai };
+            if (action === 'poll') result = f.holdAnswer ? { done:false, delta:'片段' } : { done:true, delta:'PING' };
+          } else if (prefix === 'serial') {
             if (action === 'enumerate') result = { ports: [{ port: 'COM3', label: 'Synthetic COM3' }] };
             else {
               if (action === 'start') Object.assign(serial, p, { state: 'open', lastError: '' });

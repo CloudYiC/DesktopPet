@@ -1,14 +1,16 @@
 import { type ReactNode, useState } from 'react';
 import packageInfo from '../../package.json';
+import { AskServiceSettings } from '../assistant/AskServiceSettings';
 import { READY_TOOL_COUNT } from '../toolbox/catalog';
 import type { AppState, WorkspaceTextSize, WorkspaceTheme } from '../types';
 import styles from './ShellViews.module.scss';
 
-type WorkbenchCenterTab = 'appearance' | 'storage' | 'about';
+type WorkbenchCenterTab = 'appearance' | 'storage' | 'ai' | 'about';
 
 const WORKBENCH_CENTER_TABS: { id: WorkbenchCenterTab; label: string; glyph: string }[] = [
   { id: 'appearance', label: '常规', glyph: '◐' },
   { id: 'storage', label: '本机数据', glyph: '▤' },
+  { id: 'ai', label: 'AI 服务', glyph: '✧' },
   { id: 'about', label: '关于', glyph: 'i' },
 ];
 
@@ -119,6 +121,7 @@ export function WorkspaceCenterView({ state, onPreferencesChange }: WorkspaceCen
             </SettingsPane>
           )}
 
+          {tab === 'ai' && <SettingsPane title="问依依 · AI 服务"><AskServiceSettings /></SettingsPane>}
           {tab === 'about' && (
             <SettingsPane title="关于云依助手">
               <SettingsSection title="版本信息">

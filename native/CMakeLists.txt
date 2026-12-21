@@ -76,6 +76,7 @@ endif()
 # Real desktop-only communication services. Pure protocol framing stays in C;
 # cancellable worker ownership and JSON validation remain at the C++11 boundary.
 add_library(cloudyi_debuggers STATIC
+  src/AskYiyiService.cpp
   src/SerialPortWin32.c
   src/SerialDebugService.cpp
   src/MqttDebugService.cpp
@@ -86,7 +87,7 @@ target_compile_definitions(cloudyi_debuggers PRIVATE
   UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN SECURITY_WIN32
 )
 target_link_libraries(cloudyi_debuggers PUBLIC milo_json cloudyi_core_c
-  PRIVATE ws2_32 advapi32 secur32 crypt32
+  PRIVATE ws2_32 advapi32 secur32 crypt32 winhttp
 )
 if(MSVC)
   target_compile_options(cloudyi_debuggers PRIVATE /W4 /utf-8)
@@ -244,6 +245,22 @@ if(BUILD_TESTING)
     target_compile_options(MiloReminderStoreTests PRIVATE /W4 /permissive- /utf-8)
   endif()
   add_test(NAME MiloReminderStoreTests COMMAND MiloReminderStoreTests)
+
+  add_executable(MiloAskYiyiServiceTests
+    tests/AskYiyiServiceTests.cpp
+    src/ReminderStore.cpp
+    src/Utils.cpp
+  )
+  target_include_directories(MiloAskYiyiServiceTests PRIVATE include)
+  target_compile_definitions(MiloAskYiyiServiceTests PRIVATE
+    UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_link_libraries(MiloAskYiyiServiceTests PRIVATE
+    cloudyi_debuggers milo_sqlite ole32 shell32 ws2_32)
+  if(MSVC)
+    target_compile_options(MiloAskYiyiServiceTests PRIVATE /W4 /permissive- /utf-8)
+  endif()
+  add_test(NAME MiloAskYiyiServiceTests COMMAND MiloAskYiyiServiceTests)
+  set_tests_properties(MiloAskYiyiServiceTests PROPERTIES TIMEOUT 35)
 
   add_executable(MiloToolServiceTests
     tests/ToolServiceTests.cpp

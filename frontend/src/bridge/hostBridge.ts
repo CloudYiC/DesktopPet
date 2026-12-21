@@ -316,7 +316,8 @@ if (nativeBridge) {
         }
       }
     }
-    if (message.type.startsWith('shortcuts.') ||
+    if (message.type.startsWith('ask.') ||
+        message.type.startsWith('shortcuts.') ||
         message.type.startsWith('system.snapshot.') ||
         message.type.startsWith('database.') ||
         message.type.startsWith('image.') ||

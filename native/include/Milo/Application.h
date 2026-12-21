@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Milo/ReminderStore.h"
+#include "Milo/AskYiyiService.h"
 #include "Milo/NetworkDebugService.h"
 #include "Milo/SerialDebugService.h"
 #include "Milo/MqttDebugService.h"
@@ -128,6 +129,7 @@ class Application final {
   std::unique_ptr<WebViewWindow> petWindow_;
   std::unique_ptr<WebViewWindow> dashboardWindow_;
   ReminderStore reminders_;
+  AskYiyiService askYiyiService_;
   /// Revalidates registered uninstallers and cleanup paths across requests.
   SoftwareService softwareService_;
   // Only the UI thread talks to WebView2. The scan worker posts into this mailbox.

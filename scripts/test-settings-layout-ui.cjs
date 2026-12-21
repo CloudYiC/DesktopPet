@@ -47,7 +47,7 @@ const { chromium } = require('playwright');
   page.on('pageerror', (error) => errors.push(error.message));
   const output = path.resolve(__dirname, '../artifacts/settings-layout');
   fs.mkdirSync(output, { recursive: true });
-  const tabs = ['常规', '本机数据', '关于'];
+  const tabs = ['常规', '本机数据', 'AI 服务', '关于'];
   const sidebar = () => page.getByRole('complementary').first();
   const main = () => page.getByRole('main').last();
   const mainHeader = () => main().locator(':scope > header');
@@ -106,7 +106,7 @@ const { chromium } = require('playwright');
     assert.equal(await mainHeader().locator('p').count(), 0, 'assistant header has no repeated introduction');
     assert.equal((await mainHeader().innerText()).includes('CLOUDYI ASSISTANT'), true);
     assert.equal(await settings().getByRole('tabpanel').count(), 1, 'only the selected settings tab is mounted');
-    assert.equal(await settings().getByRole('tab').count(), tabs.length, 'settings retain exactly three tabs');
+    assert.equal(await settings().getByRole('tab').count(), tabs.length, 'settings retain all tabs');
     for (const name of tabs) assert.equal(await tab(name).count(), 1, `settings tab remains accessible: ${name}`);
     assert.equal(await sidebar().getByRole('button', { name: /模块管理|插件商店/ }).count(), 0, 'the obsolete module entry is removed');
     assert.equal(await settings().getByRole('button', { name: /打开模块管理|启用模块|停用模块/ }).count(), 0, 'settings do not restore a module manager');
@@ -173,7 +173,7 @@ const { chromium } = require('playwright');
       assert.equal(await mainHeader().locator('p').count(), 1, 'pet header explanation is retained');
     }
     assert.deepEqual(errors, [], 'no uncaught browser errors');
-    console.log('PASS: 3 tabs × 4 sizes × 2 typography preferences; all settings controls reachable, compact unified headers, 8 complete settings.update payloads, keyboard tab navigation, no obsolete module manager, and preserved today/all/status/pet-settings content.');
+    console.log('PASS: 4 tabs × 4 sizes × 2 typography preferences; compact unified headers, keyboard tab navigation, no obsolete module manager, and preserved today/all/status/pet-settings content.');
     console.log(`Screenshots: ${output}`);
   } finally { await context.close(); await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

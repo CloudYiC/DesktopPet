@@ -1,0 +1,26 @@
+@use '../../../shared/tool-workspace/toolPalette' as p;
+
+.content {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  button { padding: 6px 10px; min-height: 34px; font-size: .8125rem; white-space: nowrap; }
+  textarea { resize: vertical; min-height: 120px; height: clamp(120px, 32dvh, 340px); max-height: 50dvh; tab-size: 4; }
+}
+.picker, .search, .actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.picker {
+  padding: 10px;
+  border: 1px solid #e0d7f7;
+  background: p.$violet-soft;
+  border-radius: 10px;
+  color: #51388e;
+  span { flex: 1; overflow-wrap: anywhere; }
+  button { color: p.$violet; border-color: #d8caf8; }
+}
+.search input { flex: 1; }
+.actions { flex-wrap: wrap; }
+.actions span { margin-right: auto; }
+.note, .tooLong { font-size: .8125rem; color: #526880; line-height: 1.55; }
+.tooLong { color: #9b4b00; }
+.image { display: block; margin: auto; max-width: 100%; max-height: 45dvh; object-fit: contain; border: 1px solid #dce4eb; border-radius: 8px; }

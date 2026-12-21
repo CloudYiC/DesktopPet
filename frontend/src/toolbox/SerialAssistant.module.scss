@@ -1,0 +1,50 @@
+@use '../../../shared/tool-workspace/toolPalette' as palette;
+
+.workspace { container: serial / inline-size; }
+.toolbar, .recordActions, .recordActions > div, .draftNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.toolbar { flex-shrink: 0; }
+.workspace .ask {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: palette.$violet;
+  border-color: color-mix(in srgb, palette.$violet 25%, palette.$line);
+  background: palette.$violet-soft;
+  font-weight: 600;
+}
+.workspace .ask[aria-expanded='true'], .workspace .ask:hover:not(:disabled) { border-color: palette.$violet; }
+.recordActions { flex-shrink: 0; color: palette.$muted; font-size: .75rem; margin-bottom: 9px; }
+.recordActions .connected { color: palette.$success; }
+.recordActions button { min-height: 30px; padding: 3px 8px; }
+.recordActions button[aria-pressed='true'] { background: palette.$amber-soft; color: palette.$amber; }
+.records code { user-select: text; }
+.draftNotice { margin-bottom: 7px; font-size: .75rem; color: palette.$violet; }
+.draftNotice button { min-height: 26px; padding: 3px 6px; }
+.confirmData { white-space: pre-wrap; max-height: 155px; overflow: auto; font-family: Consolas, monospace; }
+.panel { min-width: 0; min-height: 0; }
+.workspace[data-chat='true'] {
+  height: calc(100dvh - 28px);
+  .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .controls, .records { display: none; }
+}
+
+// Compact windows use the available workspace, normal ones keep the live
+// record beside chat, and wide windows also retain all serial controls.
+@container serial (min-width: 748px) {
+  .workspace[data-chat='true'][data-expanded='false'] {
+    .split { grid-template-columns: minmax(0, 1fr) clamp(370px, 42cqw, 420px); }
+    .records { display: flex; height: auto; }
+  }
+}
+@container serial (min-width: 1200px) {
+  .workspace[data-chat='true'][data-expanded='false'] {
+    .split { grid-template-columns: clamp(304px, 24cqw, 364px) minmax(0, 1fr) clamp(380px, 29cqw, 460px); }
+    .controls { display: flex; }
+  }
+}

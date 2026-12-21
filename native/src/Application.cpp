@@ -553,6 +553,7 @@ Application::Application(HINSTANCE instance) : instance_(instance) {
 }
 
 Application::~Application() {
+  askYiyiService_.Cancel();
   CancelSoftwareScan(true);
   networkDebugService_.Stop();
   serialDebugService_.Stop();
@@ -583,7 +584,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.0.0";
+    const std::string marker = "CuteYiyiDesktopPet 1.1.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 
@@ -617,6 +618,7 @@ void Application::HandleWebMessage(WebViewWindow& source,
     if (type == "app.ready" || type == "reminder.list") {
       SendState(&source);
       if (type == "app.ready" && source.Kind() == WindowKind::Dashboard) {
+        askYiyiService_.Cancel();
         dashboardFrontendReady_ = true;
         SendPendingWorkspaceDestination();
       }
@@ -909,6 +911,28 @@ void Application::HandleWebMessage(WebViewWindow& source,
                           result.succeeded ? "tool.result" : "tool.error"},
                          {"payload", responsePayload}}
               .dump());
+      return;
+    }
+    if (type.compare(0, 4, "ask.") == 0) {
+      std::string requestId;
+      if (source.Kind() != WindowKind::Dashboard || type.size() > 24 ||
+          !TryReadJsonString(payload, "requestId", &requestId) ||
+          requestId.empty() || requestId.size() > 80) return;
+      try {
+        if (quitting_ || (!IsWindowVisible(source.Handle()) &&
+            type != "ask.cancel" && type != "ask.poll" && type != "ask.get"))
+          throw std::runtime_error("请打开工作台后使用问依依。");
+        if (rawMessage.size() > 8U * 1024U * 1024U)
+          throw std::runtime_error("请求过大，请减少历史或附件。");
+        nlohmann::json result = askYiyiService_.Handle(type.substr(4), payload, reminders_);
+        result["requestId"] = requestId;
+        source.PostJson(nlohmann::json{{"type", type + ".result"},
+                                       {"payload", result}}.dump());
+      } catch (const std::exception& error) {
+        source.PostJson(nlohmann::json{
+            {"type", type + ".error"},
+            {"payload", {{"requestId", requestId}, {"message", error.what()}}}}.dump());
+      }
       return;
     }
     if (type.compare(0, 7, "serial.") == 0 ||
@@ -1877,6 +1901,7 @@ void Application::SendPendingWorkspaceDestination() {
 }
 
 void Application::CloseDashboard() {
+  askYiyiService_.Cancel();
   CancelSoftwareScan();
   // Network debugging is intentionally scoped to a visible workbench session;
   // hiding the dashboard must never leave a listener running in the background.
@@ -1943,6 +1968,7 @@ void Application::SavePetPosition(HWND window) {
 
 void Application::Quit() {
   quitting_ = true;
+  askYiyiService_.Cancel();
   CancelSoftwareScan(true);
   networkDebugService_.Stop();
   serialDebugService_.Stop();
