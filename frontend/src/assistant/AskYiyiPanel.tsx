@@ -3,25 +3,39 @@ import { chatAskYiyi, getAskSettings, type AskSettings } from '../bridge/askYiyi
 import { serialPayload } from '../bridge/serialBridge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AskAttachments, type AskAttachment } from './AskAttachments';
+import { excerptLimit } from './askAttachmentModel';
 import { AskServiceSettings, describeError } from './AskServiceSettings';
 import { asUser, blankDraft, blankSession, commandText, conversation, createHistory, historySize, validateRequest,
   type AskDraft, type AskHistory, type AskSession, type AskTurn } from './askConversation';
 import styles from './AskYiyi.module.scss';
 
-export type SerialQuote = { id: number; name: string; text: string };
+export type AskQuote = { id: number; name: string; text: string };
+export type SerialQuote = AskQuote;
 export type SerialCommand = { mode: 'hex' | 'text'; text: string };
-interface Props {
+type Props = {
   open: boolean;
   expanded: boolean;
   onClose(): void;
   onToggleExpand(): void;
-  quote: SerialQuote | null;
-  onUseCommand(value: SerialCommand): void;
-}
+  quote: AskQuote | null;
+} & (
+  | { tool?: 'serial'; onUseCommand(value: SerialCommand): void }
+  | { tool: 'packet'; onUseCommand?: never }
+);
 
 type Review = { draft: AskDraft; previous: AskTurn[]; service: AskSettings; include: boolean; retry: boolean };
-// A window-scoped, memory-only workspace. It never enters state.sync, preferences or the clipboard.
-let serialHistory = createHistory();
+// Only the service configuration is shared. Each tool keeps its own in-memory conversations and drafts.
+const histories = { serial: createHistory(), packet: createHistory() };
+const prompts = {
+  serial: [
+    { label: '按手册解析这段报文', question: '按手册解析这段报文' },
+    { label: '检查帧长和校验', question: '检查帧长和校验' },
+  ],
+  packet: [
+    { label: '按手册解析报文', question: '请按所附协议手册解析报文，列出字段、偏移、原始字节、字节序、数值和单位。缺少依据的字段请标为待确认。' },
+    { label: '解释选中字节', question: '请解释所选字节对应的字段和取值，说明偏移、字节序及换算过程。如果无法确定，请指出还需要哪些协议定义。' },
+  ],
+};
 const title = (s: AskSession) => (s.turns[0]?.question || s.turns[0]?.refs[0]?.name || s.draft.question || s.draft.refs[0]?.name || '新对话').slice(0, 45);
 const sizeLimit = 16 * 1024 * 1024;
 const toggleIcon = <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>;
@@ -41,8 +55,13 @@ function MessagePreview({ draft }: { draft: AskDraft }) {
   return <><pre>{m.text}</pre>{m.images?.map((url,i) => <img key={i} src={url} alt={'图片 ' + (i + 1)} />)}</>;
 }
 
-export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, onUseCommand }: Props) {
-  const [store, setStore] = useState<AskHistory>(serialHistory);
+export function AskYiyiPanel(props: Props) {
+  // Switching tools must discard transient state too: pending requests, review dialogs and quote IDs.
+  return <ToolConversation key={props.tool ?? 'serial'} {...props} />;
+}
+
+function ToolConversation({ tool = 'serial', open, expanded, onClose, onToggleExpand, quote, onUseCommand }: Props) {
+  const [store, setStore] = useState<AskHistory>(() => histories[tool]);
   const current = store.sessions.find(s => s.id === store.active)!;
   const { draft, turns } = current;
   const [service, setService] = useState<AskSettings>();
@@ -79,15 +98,15 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
   }, [open, part, current.id, turns.length, running, listing]);
 
   function commit(next: AskHistory) {
-    serialHistory = next;
+    histories[tool] = next;
     setStore(next);
   }
   function patchSession(patch: Partial<AskSession>) {
-    const h = serialHistory;
+    const h = histories[tool];
     commit({ ...h, sessions:h.sessions.map(s => s.id === current.id ? { ...s, ...patch } : s) });
   }
   function edit(patch: Partial<AskDraft>) {
-    const now = serialHistory.sessions.find(s => s.id === current.id);
+    const now = histories[tool].sessions.find(s => s.id === current.id);
     if (now) patchSession({ draft: { ...now.draft, ...patch } });
   }
   function activate(next: AskSession, list = store.sessions) {
@@ -100,18 +119,22 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
     if (store.sessions.length >= 30) { setAlertText('已有 30 个会话，请在历史中删除不再需要的对话。'); return; }
     const next = blankSession(); activate(next,[next,...store.sessions]);
   }
-  function add(item: AskAttachment) {
+  function add(item: AskAttachment, packetBytes = false) {
     setListing(false);
-    if (draft.refs.length >= 6 || item.text.length > 20000 || historySize(store) + item.text.length + (item.image?.length || 0) > sizeLimit) {
-      setAlertText('附件已达上限。每次最多 6 项，每项文字最多 2 万字符。可缩小选区或删除旧会话。'); return;
+    // A complete 64 KiB packet expands to three characters per byte plus its range label.
+    // Only a snapshot from the inspector gets this allowance, never a file or pasted input.
+    const limit = packetBytes ? 65536 * 3 + 512 : excerptLimit;
+    if (draft.refs.length >= 6 || item.text.length > limit || historySize(store) + item.text.length + (item.image?.length || 0) > sizeLimit) {
+      setAlertText('引用已达上限。每次最多 6 项，可缩小选区、移除附件或删除旧会话。'); return;
     }
-    edit({ refs:[...draft.refs,item] }); setAlertText(''); setNotice('');
+    edit({ refs:[...draft.refs,item] }); setAlertText('');
+    setNotice(packetBytes && item.text.length > excerptLimit ? '报文较长，可能超出模型上下文。建议仅引用需要的字节。' : '');
     input.current?.focus({ preventScroll:true });
   }
   useEffect(() => {
     if (!quote || usedQuote.current === quote.id) return;
     usedQuote.current = quote.id;
-    add({ name:quote.name, text:quote.text });
+    add({ name:quote.name, text:quote.text }, tool === 'packet');
   }, [quote]);
 
   function preview(retry = false) {
@@ -142,12 +165,12 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
       if (control.signal.aborted) return;
       if (!answer.trim()) throw new Error('模型没有返回内容，请检查服务设置。');
       const turn: AskTurn = { ...req.draft, answer, model:req.service.model, revision:req.service.revision };
-      const now = serialHistory.sessions.find(s => s.id === current.id)!;
+      const now = histories[tool].sessions.find(s => s.id === current.id)!;
       const nextDraft = req.retry ? now.draft : { question:'', refs:now.draft.refs.slice(req.draft.refs.length) };
       // A question sent without the displayed history starts its own isolated thread.
       if (fork) {
         const next = { ...blankSession(), turns:[turn], draft:nextDraft };
-        activate(next,[next,...serialHistory.sessions.map(s => s.id === current.id ? { ...s,draft:blankDraft() } : s)]);
+        activate(next,[next,...histories[tool].sessions.map(s => s.id === current.id ? { ...s,draft:blankDraft() } : s)]);
       } else {
         patchSession({ turns:[...history,turn], draft:nextDraft });
         setWithoutHistory(false);
@@ -193,7 +216,7 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
       </div>
     </div>
     {listing ? <div className={styles.log}>
-      <div className={styles.muted}>串口对话 · 仅保留在当前客户端会话</div>
+      <div className={styles.muted}>{tool === 'packet' ? '报文分析对话' : '串口对话'} · 仅保留在当前客户端会话</div>
       {store.sessions.map(s => <div key={s.id} className={styles.history}>
         <button aria-pressed={current.id === s.id} onClick={() => activate(s)}>{title(s)}<small>{s.turns.length} 轮 {s.draft.question || s.draft.refs.length ? '· 有草稿' : ''}</small></button>
         <button onClick={() => setDeleting(s)}>删除</button>
@@ -202,7 +225,7 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
       <div className={styles.log} ref={log} onScroll={e => { const n=e.currentTarget; follow.current = n.scrollHeight - n.clientHeight - n.scrollTop < 30; }}>
         {!turns.length && !busy && <div className={styles.empty}>
           <span>{spark}</span><strong>想问点什么？</strong>
-          <div>粘贴数据、引用串口选区，或附上设备手册。</div>
+          <div>{tool === 'packet' ? '引用整帧或选中的字节，附上协议手册，询问字段含义。' : '粘贴数据、引用串口选区，或附上设备手册。'}</div>
           {!ready && <button onClick={() => setSettingsOpen(true)}>首次配置</button>}
         </div>}
         {turns.map((turn,index) => <div key={index} className={styles.turn}>
@@ -214,7 +237,7 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
           <div className={styles.answer}>{turn.answer}</div>
           <div className={styles.actions}>
             <button onClick={() => void copy(turn.answer)}>复制</button>
-            <button disabled={busy} onClick={() => stageCommand(turn.answer)}>填入发送区</button>
+            {onUseCommand && <button disabled={busy} onClick={() => stageCommand(turn.answer)}>填入发送区</button>}
             {index===turns.length-1 && <button disabled={busy} onClick={() => preview(true)}>重新生成</button>}
           </div>
         </div>)}
@@ -223,7 +246,7 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
       </div>
       <div className={styles.bottom}>
         {!busy && !listing && !draft.question && !turns.length && <div className={styles.quick}>
-          {['按手册解析这段报文','检查帧长和校验'].map(t => <button key={t} onClick={() => { edit({question:t}); input.current?.focus(); }}>{t}</button>)}
+          {prompts[tool].map(({ label, question }) => <button key={label} onClick={() => { edit({question}); input.current?.focus(); }}>{label}</button>)}
         </div>}
         <div className={styles.editor}>
           {!!draft.refs.length && <div className={styles.refs}>{draft.refs.map((r,i) =>
@@ -277,7 +300,7 @@ export function AskYiyiPanel({ open, expanded, onClose, onToggleExpand, quote, o
         {review.retry && <div className={styles.muted}>{needsSession ? '将在新对话中重新生成。' : '重新生成成功后替换上一条回复。'}</div>}
       </div>
     </ConfirmDialog>}
-    {command && <ConfirmDialog open size="wide" title="核对要填入的串口内容" tone="primary" confirmLabel="填入草稿" confirmDisabled={!!commandError} error={commandError}
+    {onUseCommand && command && <ConfirmDialog open size="wide" title="核对要填入的串口内容" tone="primary" confirmLabel="填入草稿" confirmDisabled={!!commandError} error={commandError}
       onCancel={() => setCommand(undefined)} onConfirm={() => { onUseCommand(command); setCommand(undefined); }}>
       <div className={styles.preview}>
         <label>发送格式<select value={command.mode} onChange={e => setCommand({ ...command,mode:e.target.value === 'hex' ? 'hex' : 'text' })}><option value="text">文本</option><option value="hex">HEX</option></select></label>

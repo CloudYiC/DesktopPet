@@ -27,6 +27,14 @@ async function addFixture(context) {
           setTimeout(() => listeners.forEach((listener) => listener({ data: { type: 'state.sync', payload: state } })), 10);
           return;
         }
+        if (request.type === 'tool.execute' && request.payload.toolId === 'packet-inspector') {
+          // Use the real local fallback parser, without waiting for a missing native host.
+          const requestId = request.payload.requestId;
+          setTimeout(() => listeners.forEach(listener => listener({ data: {
+            type: 'tool.error', payload: { requestId, message: 'Synthetic parser fallback' },
+          } })), 15);
+          return;
+        }
         const [prefix, action] = request.type.split('.');
         if (!['serial', 'mqtt', 'modbus', 'ask'].includes(prefix)) return;
         const p = request.payload || {};

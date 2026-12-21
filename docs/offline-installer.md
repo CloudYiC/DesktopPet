@@ -1,18 +1,19 @@
-# 完整离线 Windows 安装包（v1.1.0）
+# 完整离线 Windows 安装包（v1.1.1）
 
 ## 内网电脑如何使用
 
-在能下载文件的电脑取得 `CloudYiAssistant-Setup-1.1.0.exe`，通过 U 盘复制到目标电脑，
+在能下载文件的电脑取得 `CloudYiAssistant-Setup-1.1.1.exe`，通过 U 盘复制到目标电脑，
 双击并按向导安装。只需这一个文件，无需源码、界面目录或另行下载运行库。
 系统范围仍为 Windows 10/11 x64，需要管理员权限、临时目录/安装目录可写及足够空间。
 这不是免安装版，也不增加 Windows 7、XP 或 macOS 支持，不绕过公司的应用控制策略。
 
-当前 v1.1.0 正式构建只提供完整离线安装包。历史 `0.13.14` 联网包约 23.34 MB，
+当前 v1.1.1 正式构建只提供完整离线安装包。历史 `0.13.14` 联网包约 23.34 MB，
 包含 VC++ 运行库和 WebView2 下载引导程序；缺少 WebView2 时需要联网，因此不适合
 内网分发。历史包保持原版本和链接。两种安装方式属于同一项目。
 
-问依依是可选功能，完整离线安装包不含大模型。离线解析附件无需联网；提问需连接自己配置的
-本机、内网或云端模型服务，不会自动回退到公网。见 [使用说明](ask-yiyi.md)。
+串口调试助手和十六进制报文分析器中的「问依依」为可选功能，离线安装包不含大模型。
+串口收发、报文解析和附件文字提取无需联网；提问需连接自己配置的本机、内网或云端模型服务，
+不会自动回退到公网。见 [使用说明](ask-yiyi.md)。
 
 ## 包内包含什么
 
@@ -37,7 +38,7 @@
 
 构建脚本校验两个前置安装程序的 Microsoft Authenticode 签名；WebView2 另检查完整包文件名
 和体积下限，防止缓存旧 Bootstrapper 被误用。下载中断时只留下 `.partial`，不冒充有效缓存。
-并生成 `CloudYiAssistant-Setup-1.1.0.exe.manifest.json`，记录最终 EXE 和两项前置组件的
+并生成 `CloudYiAssistant-Setup-1.1.1.exe.manifest.json`，记录最终 EXE 和两项前置组件的
 实际大小、SHA-256、安装器包装版本及签名主体；包装版本不等于内部浏览器版本。
 
 完整离线 EXE 超过 GitHub 普通 Git 文件限制，使用 Git LFS 保存本版二进制；旧版本不迁移。
@@ -61,7 +62,7 @@
 
 ```powershell
 node scripts/test-offline-installer.cjs
-./scripts/test-offline-payload.ps1 -Installer ./out/dist/CloudYiAssistant-Setup-1.1.0.exe -SevenZipPath 'C:/Program Files/7-Zip/7z.exe'
+./scripts/test-offline-payload.ps1 -Installer ./out/dist/CloudYiAssistant-Setup-1.1.1.exe -SevenZipPath 'C:/Program Files/7-Zip/7z.exe'
 ```
 
 第二条命令只测试和解包到新建的 `out/verification` 子目录，不执行包内程序；同时核对
@@ -76,3 +77,8 @@ v1.0.0 验证：前端生产构建、Release 原生构建和 13 项 CTest 通过
 v1.1.0 验证：前端生产构建、Release 原生构建及 14 项 CTest 通过。解包核对程序和
 界面文件（排除构建期源码映射）与 Release 一致，微软完整前置安装器签名、大小及
 SHA-256 校验通过。未在用户电脑执行安装、卸载或修改运行库。
+
+v1.1.1 验证：前端生产构建、原生 Release、14 项 CTest、12 项报文模型测试和 21 项合成安装分支通过。
+报文与串口的模拟对话、选区和 64 KiB 整帧预览、附件及独立历史回归通过。安装包为
+238,175,111 字节，解出的 47 个应用和界面文件与构建产物一致；两个完整运行库的微软签名、
+大小和 SHA-256 已校验。未执行真实安装、卸载或外部模型联调。

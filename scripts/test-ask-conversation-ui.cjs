@@ -89,6 +89,6 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     await click('删除对话');
     assert.equal((await requests('serial.send')).length,0);
     assert.deepEqual(errors,[]);
-    console.log('PASS: serial only, local excerpts, request preview, multi-turn history, credential and context separation, cancel, drafts and delete.');
+    console.log('PASS: serial chat, local excerpts, request preview, multi-turn history, credential and context separation, cancel, drafts and delete.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

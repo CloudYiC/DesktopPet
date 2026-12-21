@@ -8,6 +8,41 @@ $teal-dark: palette.$deep;
 $line: palette.$line;
 $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 
+.shell {
+  @include palette.workspace;
+  container: packet-shell / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: .8125rem;
+  min-width: 0;
+  &[data-docked='true'] {
+    height: calc(100dvh - 28px);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+.navigation { display: flex; min-width: 0; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.split { display: grid; min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.shell[data-docked='true'] {
+  .split { grid-template-rows: minmax(0, 1fr); }
+  .workspace { display: none; }
+}
+@container packet-shell (min-width: 768px) {
+  .shell[data-docked='true'][data-expanded='false'] {
+    .split { grid-template-columns: minmax(0, 1fr) clamp(345px, 37cqw, 460px); gap: 12px; }
+    .workspace {
+      display: grid;
+      grid-template-rows: auto auto minmax(420px, 1fr);
+      min-height: 0;
+      padding-bottom: 0;
+      overflow: auto;
+      scrollbar-width: thin;
+      overscroll-behavior: contain;
+    }
+  }
+}
+.detailsToggle { display: none; }
+
 .workspace {
   @include palette.workspace;
   --inspector-height: clamp(490px, calc(100dvh - 334px), 760px);
@@ -452,4 +487,38 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   .layerFilter select { max-width: 115px; }
   .fieldTable { th, td { padding-right: 6px; padding-left: 6px; } }
   .customForm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+// With the companion open, let the byte view and fields fill the remaining height.
+// The protocol path still selects layers when the detail column is tucked away.
+.workspace[data-docked='true'] {
+  .inspectorGrid { height: auto; min-height: 0; }
+  .resultPanels { height: auto; grid-template-rows: minmax(218px, 1.15fr) minmax(182px, 1fr); }
+  .inputCard { padding: 9px 12px; gap: 7px; }
+  .protocolSummary { padding: 6px 10px; gap: 4px 12px; }
+}
+@container packet-workbench (max-width: 720px) {
+  .workspace[data-docked='true'] {
+    .detailsToggle {
+      display: inline-flex;
+      margin-left: auto;
+      padding: 3px 7px;
+      background: $paper;
+      border: 1px solid $line;
+      border-radius: 5px;
+      color: $teal-dark;
+      font-size: .75rem;
+    }
+    .inspectorGrid[data-details='false'] .layerPanel { display: none; }
+    .inspectorGrid[data-details='true'] { grid-template-rows: auto minmax(420px, 1fr); }
+    .inputHeading { flex-direction: row; align-items: center; }
+    .inputActions { width: auto; }
+    .inputFacts > span, .summaryFacts { display: none; }
+    .inputFacts strong { padding: 0; border: 0; }
+    .analysisControls > label { width: auto; }
+    .analysisControls select { width: min(32cqw, 190px); }
+    .analysisControls { gap: 6px 10px; }
+    .byteToolbar { gap: 4px; }
+    .legend { width: 100%; }
+  }
 }

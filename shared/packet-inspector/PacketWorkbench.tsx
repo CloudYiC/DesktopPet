@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { inspectPacket, normalizeHexInput, type PacketAnalysis, type PacketMode, type PacketField } from './packetParser';
 import {
   CUSTOM_FIELDS_KEY, MODE_OPTIONS, ROW_HEIGHT, UDP_SAMPLE, fieldLabel, fieldValue, hexBytes, hexOffset,
@@ -11,12 +11,26 @@ import styles from './PacketWorkbench.module.scss';
 import { ToolWorkspaceHeader } from '../tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../tool-workspace/ActionToast';
 
+export interface PacketSnapshot {
+  bytes: number[];
+  selection: ByteRange | null;
+  description: string;
+  pending: boolean;
+}
+
 export interface PacketWorkbenchProps {
   title?: string;
   onBack?: () => void;
   backHref?: string;
   /** Only an adapter supplies a host implementation; the view has no native imports. */
   analyze?: (hex: string, bytes: number[], mode: PacketMode) => Promise<PacketAnalysis>;
+  /** The host owns any optional companion UI. Local analysis never calls a model. */
+  companion?: {
+    open: boolean;
+    expanded: boolean;
+    actions(snapshot: PacketSnapshot): ReactNode;
+    panel: ReactNode;
+  };
 }
 
 const EMPTY_ANALYSIS: PacketAnalysis = {
@@ -25,7 +39,7 @@ const EMPTY_ANALYSIS: PacketAnalysis = {
 const SAMPLE_INPUT = hexBytes(normalizeHexInput(UDP_SAMPLE).bytes);
 
 /** One selection model drives protocol navigation, bytes and both field tabs. */
-export function PacketWorkbench({ title = '十六进制报文分析器', onBack, backHref, analyze }: PacketWorkbenchProps) {
+export function PacketWorkbench({ title = '十六进制报文分析器', onBack, backHref, analyze, companion }: PacketWorkbenchProps) {
   const initial = useMemo(() => inspectPacket(normalizeHexInput(UDP_SAMPLE).bytes, 'auto'), []);
   const first = useMemo(() => initialSelection(initial), [initial]);
   const [input, setInput] = useState(SAMPLE_INPUT);
@@ -33,7 +47,9 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const [analysis, setAnalysis] = useState(initial);
   const [analyzedInput, setAnalyzedInput] = useState(SAMPLE_INPUT);
   const [analyzedMode, setAnalyzedMode] = useState<PacketMode>('auto');
-  const [collapsed, setCollapsed] = useState(false);
+  const [inputClosed, setInputClosed] = useState(false);
+  const [compactClosed, setCompactClosed] = useState<boolean>();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { toast, notify, dismiss } = useActionToast();
@@ -73,6 +89,9 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const previousByteLayout = useRef<{ columns: number; width: number; height: number } | null>(null);
   const ids = useId();
   const dirty = input !== analyzedInput || mode !== analyzedMode;
+  const docked = !!companion?.open;
+  const collapsed = docked ? compactClosed ?? (!dirty && !!input) : inputClosed;
+  const setCollapsed = docked ? setCompactClosed : setInputClosed;
 
   const inputStatus = useMemo(() => {
     if (!input.trim()) return { normalized: null, error: '' };
@@ -333,12 +352,16 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   })), [customFields, analysis.bytes]);
 
   return (
-    <section className={styles.workspace} data-input-collapsed={collapsed} aria-label={title}
+    <section className={styles.shell} aria-label={title} data-docked={docked} data-expanded={companion?.expanded}>
+      <div className={styles.navigation}>
+        <ToolWorkspaceHeader title={title} onBack={onBack} backHref={backHref} />
+        {companion?.actions({ bytes: analysis.bytes, selection: validRange ? range : null, description: selectedDescription, pending: dirty || busy })}
+      </div>
+      <div className={styles.split}>
+      <div className={styles.workspace} data-input-collapsed={collapsed} data-docked={docked}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !(tab === 'custom' && editorOpen)) { event.preventDefault(); void runAnalysis(); }
       }}>
-      <ToolWorkspaceHeader title={title} onBack={onBack} backHref={backHref} />
-
       <section className={styles.inputCard} aria-label="报文输入">
         <header className={styles.inputHeading}>
           <h3>报文输入</h3>
@@ -374,10 +397,12 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
         </nav>
         {!!analysis.bytes.length && <span className={styles.summaryFacts}>首部 {headerBytes} B · 载荷 {payloadBytes} B{dirty ? ' · 当前显示上次结果' : ''}</span>}
         {analysisWarning && <span className={styles.analysisWarning} role="status">{analysisWarning}</span>}
+        {docked && <button type="button" className={styles.detailsToggle} aria-expanded={detailsOpen} aria-controls={`${ids}-layers`}
+          onClick={() => setDetailsOpen(!detailsOpen)}>{detailsOpen ? '收起分层与选区' : '分层与选区'}</button>}
       </div>
 
-      <div className={styles.inspectorGrid} data-testid="packet-inspector-grid">
-        <aside className={styles.layerPanel} data-testid="packet-layer-panel">
+      <div className={styles.inspectorGrid} data-testid="packet-inspector-grid" data-details={detailsOpen}>
+        <aside id={`${ids}-layers`} className={styles.layerPanel} data-testid="packet-layer-panel">
           <div className={styles.layerTreeArea}>
             <h3>协议分层</h3>
             <div className={styles.layerTree}>
@@ -529,6 +554,9 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
         </div>
       </div>
       <ActionToast toast={toast} onDismiss={dismiss} />
+      </div>
+      {companion?.panel}
+      </div>
     </section>
   );
 }
