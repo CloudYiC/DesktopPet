@@ -1,6 +1,7 @@
 import type { PacketAnalysis, PacketField, PacketLayer, PacketMode } from './packetParser';
 
-export type CustomFieldType = 'hex' | 'uint' | 'int' | 'string' | 'ascii' | 'utf8';
+const FIELD_TYPES = ['hex', 'uint', 'int', 'float32', 'float64', 'string', 'ascii', 'utf8'] as const;
+export type CustomFieldType = typeof FIELD_TYPES[number];
 export interface ByteRange { offset: number; length: number }
 export interface CustomField extends ByteRange {
   id: string;
@@ -46,10 +47,31 @@ export function integerValue(bytes: number[], endian: 'big' | 'little', signed =
   return value.toString();
 }
 
+/** Decode exactly one IEEE 754 value. Avoid rounding away small or high-precision readings. */
+export function floatValue(bytes: number[], endian: 'big' | 'little') {
+  if (bytes.length !== 4 && bytes.length !== 8) return '—';
+  const view = new DataView(Uint8Array.from(bytes).buffer);
+  const little = endian === 'little';
+  const value = bytes.length === 4 ? view.getFloat32(0, little) : view.getFloat64(0, little);
+  return Object.is(value, -0) ? '-0' : value.toString();
+}
+
+export function fieldLengthError(type: CustomFieldType, length: number): string {
+  if (type === 'float32' && length !== 4) return 'Float（单精度）必须为 4 字节。';
+  if (type === 'float64' && length !== 8) return 'Double（双精度）必须为 8 字节。';
+  if ((type === 'uint' || type === 'int') && (!Number.isInteger(length) || length < 1 || length > 8)) {
+    return '整数字段长度应为 1–8 字节；更长范围请选择 Hex 或文本。';
+  }
+  return '';
+}
+
 export function fieldValue(field: CustomField, bytes: number[]) {
   if (!rangeInPacket(field, bytes.length)) return '超出当前报文';
+  const error = fieldLengthError(field.type, field.length);
+  if (error) return error;
   const slice = bytes.slice(field.offset, field.offset + field.length);
   if (field.type === 'uint' || field.type === 'int') return integerValue(slice, field.endian, field.type === 'int');
+  if (field.type === 'float32' || field.type === 'float64') return floatValue(slice, field.endian);
   if (field.type === 'hex') return hexBytes(slice);
   if (field.type === 'ascii') return slice.map((b) => b >= 32 && b <= 126 ? String.fromCharCode(b) : '·').join('');
   return new TextDecoder('utf-8').decode(Uint8Array.from(slice)).replace(/[\u0000-\u001f\u007f]/g, '·');
@@ -65,9 +87,9 @@ export function readCustomFields(raw: string | null): CustomField[] {
       if (!item || typeof item !== 'object') return false;
       return typeof item.id === 'string' && typeof item.name === 'string'
         && rangeInPacket(item, 65536)
-        && ['hex', 'uint', 'int', 'string', 'ascii', 'utf8'].includes(item.type)
+        && FIELD_TYPES.includes(item.type)
         && ['big', 'little'].includes(item.endian)
-        && (!['uint', 'int'].includes(item.type) || item.length <= 8);
+        && !fieldLengthError(item.type, item.length);
     });
   } catch { return []; }
 }

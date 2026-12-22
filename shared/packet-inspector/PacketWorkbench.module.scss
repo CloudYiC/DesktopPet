@@ -45,7 +45,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 
 .workspace {
   @include palette.workspace;
-  --inspector-height: clamp(490px, calc(100dvh - 334px), 760px);
+  --inspector-height: clamp(446px, calc(100dvh - 320px), 760px);
   container-name: packet-workbench;
   container-type: inline-size;
   display: grid;
@@ -264,6 +264,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   gap: 3px;
 
   > div { display: grid; min-width: 0; grid-template-columns: 77px minmax(0, 1fr); gap: 5px; }
+  > div[data-wide='true'] { grid-template-columns: 1fr; gap: 0; }
   dt { color: $muted; font-size: 0.75rem; }
   dd { min-width: 0; margin: 0; color: $ink; font-size: 0.75rem; overflow-wrap: anywhere; }
 }
@@ -376,6 +377,51 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   }
 }
 .byteFooter { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; color: $muted; font-size: 0.75rem; }
+.widths {
+  display: inline-flex; align-items: center; gap: 4px;
+  > span { margin-right: 2px; }
+  button {
+    min-height: 26px; padding: 2px 8px; border: 1px solid $line; border-radius: 5px;
+    background: $paper; color: $ink; white-space: nowrap; font-variant-numeric: tabular-nums;
+    &:hover:not(:disabled) { border-color: $teal; color: $teal-dark; }
+    &[aria-pressed='true'] { background: palette.$teal-soft; color: $teal-dark; border-color: #90c6bf; font-weight: 650; }
+  }
+}
+.numberTable {
+  width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .8125rem;
+  th, td { padding: 4px 10px; text-align: left; }
+  thead th { background: #edf3f7; color: #48647c; font-weight: 600; font-size: .75rem; }
+  thead th:first-child { width: 24%; }
+  tbody tr { border-top: 1px solid $line; }
+  tbody th { color: $ink; font-weight: 600; }
+  small { margin-left: 4px; color: $muted; font-weight: 400; font-size: .75rem; }
+  td { padding: 1px 4px; }
+  button {
+    display: block; width: 100%; padding: 5px 6px; text-align: left; border: 0; border-radius: 4px;
+    background: transparent; color: $ink; font: .8125rem/1.35 $mono; overflow-wrap: anywhere;
+    &:hover { background: palette.$teal-soft; color: $teal-dark; }
+  }
+  tr[data-floating=true] {
+    background: #eff8f6;
+    th, button { color: $teal-dark; font-weight: 650; }
+  }
+}
+.draftValue {
+  display: grid; min-width: 0; gap: 4px; color: $muted; font-size: .75rem;
+  output { font: 600 .8125rem/1.4 $mono; color: $teal-dark; overflow-wrap: anywhere; align-self: center; }
+}
+@container packet-workbench (max-width: 900px) {
+  .shiftHint { display: none; }
+  .numberTable th, .numberTable td { padding-inline: 5px; }
+  .numberTable small { margin-left: 2px; font-size: .6875rem; }
+  .numberTable button { padding-inline: 0; font-size: .75rem; }
+  .fieldToolbar .fieldTabs { gap: 8px; }
+}
+@container packet-workbench (max-width: 520px) {
+  .byteFooter > span:first-child { display: none; }
+  .fieldToolbar .fieldTabs { gap: 4px; }
+  .fieldToolbar .fieldTabs button { padding-inline: 1px; font-size: .75rem; }
+}
 
 .fieldPanel { display: grid; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
 .fieldToolbar { display: flex; min-width: 0; min-height: 38px; padding: 0 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; border-bottom: 1px solid $line; }

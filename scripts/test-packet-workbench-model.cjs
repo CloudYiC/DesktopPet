@@ -115,6 +115,58 @@ test('64-bit unsigned and signed integers preserve precision and honor byte orde
   assert.equal(model.integerValue(Array(9).fill(1), 'big'), '—');
 });
 
+test('IEEE 754 selections preserve sign, precision, subnormals and exceptional values in both byte orders', () => {
+  for (const [hex, expected] of [
+    ['3f800000', '1'], ['c0200000', '-2.5'], ['3dcccccd', '0.10000000149011612'],
+    ['00000001', '1.401298464324817e-45'], ['80000000', '-0'], ['00000000', '0'],
+    ['7f800000', 'Infinity'], ['ff800000', '-Infinity'], ['7fc00000', 'NaN'],
+    ['3ff0000000000001', '1.0000000000000002'], ['c004000000000000', '-2.5'],
+    ['0000000000000001', '5e-324'], ['8000000000000000', '-0'],
+    ['7ff0000000000000', 'Infinity'], ['fff0000000000000', '-Infinity'], ['7ff8000000000000', 'NaN'],
+  ]) {
+    const bytes = [...Buffer.from(hex, 'hex')];
+    assert.equal(model.floatValue(bytes, 'big'), expected, hex);
+    assert.equal(model.floatValue(bytes.slice().reverse(), 'little'), expected, hex);
+  }
+  for (const length of [0, 1, 2, 3, 5, 6, 7, 9, 16]) {
+    assert.equal(model.floatValue(Array(length).fill(0), 'little'), '—');
+  }
+});
+
+test('synthetic raw serial readings at saved offsets decode against each new frame', () => {
+  const fields = [
+    customField({ id: 'status', name: '状态', offset: 2, length: 2, type: 'int', endian: 'little' }),
+    customField({ id: 'roll', name: '横滚', offset: 4, length: 4, type: 'float32', endian: 'little' }),
+    customField({ id: 'heading', name: '航向', offset: 8, length: 8, type: 'float64', endian: 'little' }),
+  ];
+  const saved = model.readCustomFields(JSON.stringify(fields));
+  assert.deepEqual(saved, fields);
+  const serial = parser.normalizeHexInput('AA 55 FE FF 00 00 20 C0 00 00 00 00 00 88 66 40');
+  const { bytes } = parser.inspectPacket(serial.bytes, 'raw');
+  assert.deepEqual(saved.map(field => model.fieldValue(field, bytes)), ['-2', '-2.5', '180.25']);
+  assert.equal(model.fieldValue(saved[2], bytes.slice(0, 15)), '超出当前报文');
+  assert.equal(model.fieldValue(saved[2], Array(16).fill(0)), '0');
+  assert.equal(model.fieldValue({ ...saved[1], endian: 'big' }, bytes.slice().fill(0, 4, 8)), '0');
+  assert.equal(model.fieldValue(customField({ type: 'float32', length: 4 }), [0x40, 0x20, 0, 0]), '2.5');
+});
+
+test('wrong field widths are rejected instead of reinterpreting a Float as a Double or vice versa', () => {
+  for (const type of ['uint', 'int']) {
+    for (const length of [0, -1, 1.5, 9, NaN]) assert.ok(model.fieldLengthError(type, length));
+    for (const length of [1, 2, 3, 4, 5, 6, 7, 8]) assert.equal(model.fieldLengthError(type, length), '');
+  }
+  for (const [type, width] of [['float32', 4], ['float64', 8]]) {
+    assert.equal(model.fieldLengthError(type, width), '');
+    for (const length of [1, 3, 4, 5, 7, 8, 9].filter(n => n !== width)) {
+      const field = customField({ type, length });
+      const error = model.fieldLengthError(type, length);
+      assert.ok(error.includes(width + ' 字节'));
+      assert.equal(model.fieldValue(field, Array(9).fill(0)), error);
+      assert.deepEqual(model.readCustomFields(JSON.stringify([field])), []);
+    }
+  }
+});
+
 test('legacy v1 Hex, unsigned integer and string templates survive a storage round trip', () => {
   assert.equal(model.CUSTOM_FIELDS_KEY, 'cloudyi.packet-inspector.custom-fields.v1');
   const templates = ['hex', 'uint', 'string'].map((type) => customField({ id: type, type }));

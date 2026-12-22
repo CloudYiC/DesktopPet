@@ -3,11 +3,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { inspectPacket, normalizeHexInput, type PacketAnalysis, type PacketMode, type PacketField } from './packetParser';
 import {
-  CUSTOM_FIELDS_KEY, MODE_OPTIONS, ROW_HEIGHT, UDP_SAMPLE, fieldLabel, fieldValue, hexBytes, hexOffset,
+  CUSTOM_FIELDS_KEY, MODE_OPTIONS, ROW_HEIGHT, UDP_SAMPLE, fieldLabel, fieldLengthError, fieldValue, hexBytes, hexOffset,
   initialSelection, integerValue, isPayload, layerAt, layerLabel, layerTone, parseOffset, rangeInPacket,
   rangeText, readCustomFields, type ByteRange, type CustomField, type CustomFieldType,
 } from './workbenchModel';
 import styles from './PacketWorkbench.module.scss';
+import { SelectionValues, numericType } from './SelectionValues';
 import { ToolWorkspaceHeader } from '../tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../tool-workspace/ActionToast';
 
@@ -60,7 +61,8 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const [range, setRange] = useState<ByteRange>(first.range);
   const [selectedKey, setSelectedKey] = useState(first.key);
   const [activeLayer, setActiveLayer] = useState(first.layer);
-  const [tab, setTab] = useState<'standard' | 'custom'>('standard');
+  const [tab, setTab] = useState<'standard' | 'numbers' | 'custom'>('standard');
+  const [valueError, setValueError] = useState('');
   const [offsetInput, setOffsetInput] = useState(hexOffset(first.range.offset));
   const [locateError, setLocateError] = useState('');
   const [columnChoice, setColumnChoice] = useState<'auto' | '8' | '16' | '32'>('auto');
@@ -92,6 +94,19 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const docked = !!companion?.open;
   const collapsed = docked ? compactClosed ?? (!dirty && !!input) : inputClosed;
   const setCollapsed = docked ? setCompactClosed : setInputClosed;
+
+  useEffect(() => {
+    fieldScrollerRef.current?.scrollTo({ top: 0 });
+  }, [tab]);
+
+  // Reveal the reading on short windows without moving the byte grid's own scroll position.
+  useEffect(() => {
+    if (tab !== 'numbers' || dirty || busy || !range.length || range.length > 8) return;
+    const table = fieldScrollerRef.current?.querySelector('table');
+    if (table && table.getBoundingClientRect().bottom > window.innerHeight) {
+      table.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [range, tab, dirty, busy]);
 
   const inputStatus = useMemo(() => {
     if (!input.trim()) return { normalized: null, error: '' };
@@ -158,6 +173,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     setRange(next);
     setSelectedKey(key);
     setSelectionError('');
+    setValueError('');
     setOffsetInput(hexOffset(next.offset));
     setLocateError('');
     if (anchor) selectionAnchor.current = next.offset;
@@ -173,6 +189,8 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     setRange(next.range);
     setSelectedKey(next.key);
     setActiveLayer(next.layer);
+    setValueError('');
+    if (tab !== 'custom') setTab(result.bytes.length && result.layers.every(isPayload) ? 'numbers' : 'standard');
     selectionAnchor.current = next.range.offset;
     setOffsetInput(result.bytes.length ? hexOffset(next.range.offset) : '');
     setLocateError('');
@@ -264,16 +282,33 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     } catch { if (copyRevision === selectionRevision.current) setSelectionError('复制失败，请允许剪贴板访问后重试。'); }
   };
 
+  const copyValue = async (value: string) => {
+    const revision = selectionRevision.current;
+    setValueError('');
+    try {
+      await navigator.clipboard.writeText(value);
+      if (revision === selectionRevision.current) notify('数值已复制。');
+    } catch {
+      if (revision === selectionRevision.current) setValueError('复制失败，请允许剪贴板访问。');
+    }
+  };
+
+  const showNumbers = () => {
+    setTab('numbers');
+    fieldScrollerRef.current?.scrollTo({ top: 0 });
+  };
   const selectByte = (index: number, extend: boolean) => {
     const start = extend ? Math.min(selectionAnchor.current, index) : index;
     const length = extend ? Math.abs(index - selectionAnchor.current) + 1 : 1;
     selectRange({ offset: start, length }, 'bytes', undefined, false, !extend);
+    showNumbers();
   };
 
   const locate = () => {
     try {
       const offset = parseOffset(offsetInput, analysis.bytes.length);
       selectRange({ offset, length: 1 }, 'bytes');
+      showNumbers();
       scrollToByte(offset, true);
     } catch (e) { setLocateError(e instanceof Error ? e.message : '偏移无效。'); }
   };
@@ -306,9 +341,8 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     if (!/^\d+$/.test(draftOffset) || !/^\d+$/.test(draftLength) || !rangeInPacket(target, analysis.bytes.length)) {
       setCustomError(`偏移从报文起点计算，长度至少为 1，结束位置不能超过 ${analysis.bytes.length} 字节。`); return;
     }
-    if (['uint', 'int'].includes(draftType) && target.length > 8) {
-      setCustomError('整数最多支持 8 字节；更长范围请选择 Hex 或文本。'); return;
-    }
+    const lengthError = fieldLengthError(draftType, target.length);
+    if (lengthError) { setCustomError(lengthError); return; }
     const field: CustomField = { ...target, id: editingId ?? `field-${Date.now()}-${Math.random().toString(16).slice(2)}`,
       name: draftName.trim(), type: draftType, endian: draftEndian };
     const next = editingId ? customFields.map((item) => item.id === editingId ? field : item) : [...customFields, field];
@@ -319,6 +353,11 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   };
 
   const validRange = rangeInPacket(range, analysis.bytes.length);
+  const draftRange = { offset: Number(draftOffset), length: Number(draftLength) };
+  const draftPreview = editorOpen && !dirty && !busy && numericType(draftType)
+    && /^\d+$/.test(draftOffset) && /^\d+$/.test(draftLength)
+    && rangeInPacket(draftRange, analysis.bytes.length) && !fieldLengthError(draftType, draftRange.length)
+    ? fieldValue({ ...draftRange, id: '', name: '', type: draftType, endian: draftEndian }, analysis.bytes) : '';
   const selectedBytes = validRange ? analysis.bytes.slice(range.offset, range.offset + range.length) : [];
   const selectedCustom = selectedKey.startsWith('custom:') ? customFields.find((field) => selectedKey === `custom:${field.id}`) : undefined;
   const selectedField = analysis.fields.find((field, index) => selectedKey === `field:${index}`)
@@ -430,8 +469,8 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
             <dl>
               <div><dt title="所有偏移从输入报文的第 0 字节开始">起始偏移</dt><dd>{validRange ? `${hexOffset(range.offset)} / ${range.offset}` : '—'}</dd></div>
               <div><dt>长度</dt><dd>{validRange ? range.length : 0} 字节</dd></div>
-              <div><dt title="按选中的完整原始字节解释；协议位字段值请查看标准字段">大端整数</dt><dd>{integerValue(selectedBytes, 'big')}</dd></div>
-              <div><dt title="按选中的完整原始字节解释；协议位字段值请查看标准字段">小端整数</dt><dd>{integerValue(selectedBytes, 'little')}</dd></div>
+              <div data-wide={range.length > 5}><dt title="按选中的完整原始字节解释；协议位字段值请查看标准字段">大端无符号</dt><dd>{integerValue(selectedBytes, 'big')}</dd></div>
+              <div data-wide={range.length > 5}><dt title="按选中的完整原始字节解释；协议位字段值请查看标准字段">小端无符号</dt><dd>{integerValue(selectedBytes, 'little')}</dd></div>
             </dl>
             {selectedBytes.length > 8 && <small>整数解释支持 1–8 字节</small>}
             <div className={styles.selectionActions}>
@@ -494,22 +533,35 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
               </div>
               {!rows && <p className={styles.emptyState}>分析报文后，在这里查看字节和 ASCII 对照。</p>}
             </div>
-            <footer className={styles.byteFooter}><span>{validRange ? `已选 ${rangeText(range).replace(' B', ' 字节')}` : '尚未选择字节'}</span><span>单击选择 · Shift 连选</span></footer>
+            <footer className={styles.byteFooter}>
+              <span>{validRange ? `已选 ${rangeText(range).replace(' B', ' 字节')}` : '尚未选择字节'}</span>
+              <div role="group" aria-label="从选区起点选择长度" className={styles.widths}>
+                <span>选取长度</span>
+                {[1, 2, 4, 8].map(length => <button type="button" key={length} aria-label={`选择 ${length} 字节`}
+                  title={`从当前起点选择 ${length} 字节${length === 4 ? '（Float）' : length === 8 ? '（Double）' : ''}`}
+                  aria-pressed={validRange && range.length === length}
+                  disabled={dirty || busy || !validRange || range.offset + length > analysis.bytes.length}
+                  onClick={() => { selectRange({ offset: range.offset, length }, 'bytes'); showNumbers(); }}>{length} B</button>)}
+              </div>
+              <span className={styles.shiftHint}>单击选择 · Shift 连选</span>
+            </footer>
           </section>
 
           <section className={styles.fieldPanel} data-testid="packet-field-panel">
             <header className={styles.fieldToolbar}>
               <div className={styles.fieldTabs} role="tablist" aria-label="字段类型">
+                <button type="button" id={`${ids}-numbers-tab`} role="tab" aria-selected={tab === 'numbers'} aria-controls={`${ids}-fields`} onClick={showNumbers}>数值解读</button>
                 <button type="button" id={`${ids}-standard-tab`} role="tab" title="查看当前协议层已解析的字段及含义，例如 IP 地址、端口、版本和长度；点击可定位原始字节" aria-selected={tab === 'standard'} aria-controls={`${ids}-fields`} onClick={() => setTab('standard')}>标准字段</button>
                 <button type="button" id={`${ids}-custom-tab`} role="tab" aria-selected={tab === 'custom'} aria-controls={`${ids}-fields`} onClick={() => setTab('custom')}>自定义字段{customFields.length ? ` (${customFields.length})` : ''}</button>
               </div>
               {tab === 'standard' ? <label className={styles.layerFilter}>当前层：<select aria-label="当前协议层" value={activeLayer} disabled={!analysis.layers.length} onChange={(event) => {
                 const layer = analysis.layers.find((item) => item.id === event.target.value); if (layer) selectRange(layer, `layer:${analysis.layers.indexOf(layer)}`, layer.id);
               }}>{!analysis.layers.length && <option value="">无</option>}{analysis.layers.map((layer, index) => <option key={index} value={layer.id}>{layerLabel(layer)}</option>)}</select></label>
-                : <button type="button" className={styles.outlineButton} disabled={!validRange} onClick={() => openEditor()}>＋ 新增字段</button>}
+                : <button type="button" className={styles.outlineButton} disabled={!validRange || dirty || busy} onClick={() => openEditor()}>{tab === 'numbers' ? '保存为字段' : '＋ 新增字段'}</button>}
             </header>
             <div ref={fieldScrollerRef} className={styles.fieldScroller} id={`${ids}-fields`} role="tabpanel" aria-labelledby={`${ids}-${tab}-tab`}>
-              {tab === 'standard' ? currentFields.length ? <table className={styles.fieldTable}>
+              {tab === 'numbers' ? <SelectionValues bytes={selectedBytes} pending={dirty || busy} onCopy={value => void copyValue(value)} />
+                : tab === 'standard' ? currentFields.length ? <table className={styles.fieldTable}>
                 <thead><tr><th>字段</th><th>偏移</th><th>长度</th><th>值</th></tr></thead>
                 <tbody>{currentFields.map(({ field, key }) => <tr key={key} className={selectedField === field ? styles.selectedField : undefined} onClick={() => selectField(field, key)}>
                   <td><button type="button" title={field.summary} onClick={(event) => { event.stopPropagation(); selectField(field, key); }}>{fieldLabel(field)}</button></td>
@@ -517,16 +569,19 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                 </tr>)}</tbody>
               </table> : <p className={styles.emptyState}>当前没有标准字段。可在字节视图选择范围并定义字段。</p>
                 : <>
-                  {editorOpen && <form ref={editorRef} className={styles.customEditor} onSubmit={saveField}>
+                  {editorOpen && <form ref={editorRef} className={styles.customEditor} onSubmit={saveField} onChange={() => setCustomError('')}>
                     <header><strong>{editingId ? '编辑字段' : '定义选区字段'}</strong><button type="button" onClick={() => setEditorOpen(false)}>取消</button></header>
                     <div className={styles.customForm}>
                       <label>字段名称<input ref={nameRef} aria-label="字段名称" value={draftName} maxLength={80} placeholder="例如：消息类型" onChange={(e) => setDraftName(e.target.value)} /></label>
                       <label>起始偏移（十进制）<input aria-label="字段起始偏移" inputMode="numeric" value={draftOffset} onChange={(e) => setDraftOffset(e.target.value)} /></label>
                       <label>长度（字节）<input aria-label="字段长度" inputMode="numeric" value={draftLength} onChange={(e) => setDraftLength(e.target.value)} /></label>
                       <label>解释方式<select aria-label="字段解释方式" value={draftType} onChange={(e) => setDraftType(e.target.value as CustomFieldType)}>
-                        <option value="hex">Hex</option><option value="uint">无符号整数</option><option value="int">有符号整数</option><option value="ascii">ASCII</option><option value="utf8">UTF-8 / 文本</option>{draftType === 'string' && <option value="string">UTF-8 / 文本</option>}
+                        <option value="hex">Hex</option><option value="uint">无符号整数</option><option value="int">有符号整数</option>
+                        <option value="float32">Float · 单精度 (4 B)</option><option value="float64">Double · 双精度 (8 B)</option>
+                        <option value="ascii">ASCII</option><option value="utf8">UTF-8 / 文本</option>{draftType === 'string' && <option value="string">UTF-8 / 文本</option>}
                       </select></label>
-                      <label>字节序<select aria-label="字段字节序" disabled={!['uint', 'int'].includes(draftType)} value={draftEndian} onChange={(e) => setDraftEndian(e.target.value as 'big' | 'little')}><option value="big">大端（网络序）</option><option value="little">小端</option></select></label>
+                      <label>字节序<select aria-label="字段字节序" disabled={!numericType(draftType)} value={draftEndian} onChange={(e) => setDraftEndian(e.target.value as 'big' | 'little')}><option value="big">大端（网络序）</option><option value="little">小端</option></select></label>
+                      {draftPreview && <div className={styles.draftValue}>数值预览<output>{draftPreview}</output></div>}
                     </div>
                     {customError && <p role="alert" className={styles.inputError}>{customError}</p>}
                     <div className={styles.customActions}><small>偏移从报文第 0 字节开始计算</small><button type="submit" className={styles.primaryButton}>保存字段</button></div>
@@ -536,8 +591,8 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                     <tbody>{customFields.map((field) => {
                       const valid = rangeInPacket(field, analysis.bytes.length);
                       return <tr key={field.id} className={!valid ? styles.invalidField : selectedKey === `custom:${field.id}` ? styles.selectedField : undefined}>
-                        <td><button type="button" disabled={!valid} onClick={() => selectRange(field, `custom:${field.id}`)}>{field.name}</button><small>{field.type.toUpperCase()}{['int', 'uint'].includes(field.type) ? ` · ${field.endian === 'big' ? '大端' : '小端'}` : ''}</small></td>
-                        <td><code>{hexOffset(field.offset)} / {field.length} B</code></td><td>{customPreviews.get(field.id)}</td>
+                        <td><button type="button" disabled={!valid} onClick={() => selectRange(field, `custom:${field.id}`)}>{field.name}</button><small>{field.type === 'float64' ? 'Double' : field.type === 'float32' ? 'Float' : field.type.toUpperCase()}{numericType(field.type) ? ` · ${field.endian === 'big' ? '大端' : '小端'}` : ''}</small></td>
+                        <td><code>{hexOffset(field.offset)} / {field.length} B</code></td><td>{dirty || busy ? '待分析' : customPreviews.get(field.id)}</td>
                         <td><button type="button" onClick={() => { selectRange(field, `custom:${field.id}`); openEditor(field, field); }}>编辑</button><button type="button" className={styles.deleteField} aria-label={`删除字段 ${field.name}`} onClick={() => {
                           if (persistFields(customFields.filter((item) => item.id !== field.id))) notify(`已删除字段“${field.name}”。`);
                           if (selectedKey === `custom:${field.id}`) setSelectedKey('bytes');
@@ -548,7 +603,9 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                   </table> : !editorOpen && <div className={styles.emptyState}>在字节视图中选中范围，然后点击“将选区定义为字段”。<br />已保存字段会保留在本机，可用于后续报文。</div>}
                 </>}
             </div>
-            <footer className={`${styles.fieldFootnote} ${tab === 'custom' && storageError ? styles.storageError : ''}`} role={tab === 'custom' && storageError ? 'alert' : undefined}>{tab === 'custom' ? storageError || `${customFields.length} 个本机字段 · 字段含义以你的协议文档为准` : currentLayer
+            <footer className={`${styles.fieldFootnote} ${tab === 'custom' && storageError ? styles.storageError : ''}`} role={tab === 'custom' && storageError ? 'alert' : undefined}>{tab === 'numbers'
+              ? valueError || '点击数值复制 · Float 选 4 字节，Double 选 8 字节，字节序以协议为准'
+              : tab === 'custom' ? storageError || `${customFields.length} 个本机字段 · 字段含义以你的协议文档为准` : currentLayer
               ? `${layerLabel(currentLayer)}${isPayload(currentLayer) ? '' : ' 首部'} ${currentLayer.length} 字节${currentLayer.id === 'udp' ? `，载荷 ${payloadBytes} 字节` : ''}` : '选择协议层查看字段'}</footer>
           </section>
         </div>

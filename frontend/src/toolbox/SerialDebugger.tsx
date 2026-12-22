@@ -192,12 +192,20 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
     finally { command.current = false; if (generation === alive.current) setBusy(false); }
   };
   const update = (key: keyof SerialOptions, value: string | number | boolean) => { setOptions((old) => ({ ...old, [key]: value })); };
-  const copy = async () => {
+  const copy = async (selectedHex?: string) => {
     const generation = alive.current;
     try {
-      await navigator.clipboard.writeText(displayed.map((event) => `${showTime ? timeText(event.timestamp) + ' ' : ''}${event.kind.toUpperCase()} ${receiveMode === 'hex' && event.dataHex ? spacedHex(event.dataHex) : event.text}`).join('\n'));
-      if (generation === alive.current) { setRecordError(''); notify('收发记录已复制。'); }
+      await navigator.clipboard.writeText(selectedHex ?? displayed.map((event) => `${showTime ? timeText(event.timestamp) + ' ' : ''}${event.kind.toUpperCase()} ${receiveMode === 'hex' && event.dataHex ? spacedHex(event.dataHex) : event.text}`).join('\n'));
+      if (generation === alive.current) {
+        setRecordError('');
+        notify(selectedHex === undefined ? '收发记录已复制。' : `已复制 ${(selectedHex.length + 1) / 3} 字节，可粘贴到报文分析器。`);
+      }
     } catch { if (generation === alive.current) setRecordError('复制失败，请检查剪贴板权限。'); }
+  };
+  const copySelectedHex = () => {
+    if (!log.current || receiveMode !== 'hex') return;
+    try { void copy(serialSelection(log.current, 'hex').text); }
+    catch (reason) { setRecordError(errorText(reason).replace(/引用/g, '复制')); }
   };
 
   const closeChat = useCallback(() => { setExpanded(false); setChatOpen(false); }, []);
@@ -264,8 +272,8 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
         <h3>收发记录</h3>
         <div className={styles.logTools}>
           <div className={styles.segmented}>
-            <button type="button" aria-pressed={receiveMode === 'text'} onClick={() => setReceiveMode('text')}>文本</button>
-            <button type="button" aria-pressed={receiveMode === 'hex'} onClick={() => setReceiveMode('hex')}>HEX</button>
+            <button type="button" aria-pressed={receiveMode === 'text'} onClick={() => { setReceiveMode('text'); setRecordError(''); }}>文本</button>
+            <button type="button" aria-pressed={receiveMode === 'hex'} onClick={() => { setReceiveMode('hex'); setRecordError(''); }}>HEX</button>
           </div>
           <label><input type="checkbox" checked={showTime} onChange={(event) => setShowTime(event.target.checked)} />时间</label>
           <label><input type="checkbox" checked={follow} onChange={(event) => { setFollow(event.target.checked); tail.current = event.target.checked; }} />自动滚动</label>
@@ -281,6 +289,8 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
             setFrozen(frozen ? null : events);
             setRecordError('');
           }}>{frozen ? '恢复显示' : '暂停显示'}</button>
+          {receiveMode === 'hex' && <button type="button" disabled={!displayed.length} title="只复制选中的同向字节，不含时间和收发标记"
+            onMouseDown={(event) => event.preventDefault()} onClick={copySelectedHex}>复制选中 HEX</button>}
           <button type="button" className={ai.ask} disabled={!displayed.length} onMouseDown={(event) => event.preventDefault()} onClick={quoteSelection}>引用到问依依</button>
         </div>
       </div>
