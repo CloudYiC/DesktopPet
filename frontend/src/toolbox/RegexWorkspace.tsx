@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { validateRegexInput, type RegexInput, type RegexResult } from './regexModel';
 import type { RegexWorkerReply } from './regex.worker';
 import styles from './RegexWorkspace.module.scss';
@@ -26,6 +27,7 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
   latestKey.current = currentKey;
   const dirty = !!snapshot && snapshot.key !== currentKey;
   const current = snapshot && !dirty ? snapshot.result : null;
+  const selectedMatch = current?.matches[selected];
 
   function cancelWorker() {
     sequence.current += 1;
@@ -103,9 +105,17 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
   };
 
   return <section className={styles.workspace} data-testid="regex-workspace" onKeyDown={(event) => {
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); run(); }
   }}>
-    <ToolWorkspaceHeader title="正则表达式" onBack={onBack} />
+    <ToolWorkspaceHeader title="正则表达式" onBack={onBack}>
+      <ToolAsk sources={[
+        { label: '引用表达式', disabled: !input.pattern, getText: () => `/${input.pattern}/${input.flags}` },
+        { label: '引用测试文本', disabled: !input.text, getText: () => input.text },
+        { label: '引用当前匹配', disabled: !selectedMatch || busy || !!error, getText: () => selectedMatch
+          ? `匹配 ${selected + 1} [${selectedMatch.start}, ${selectedMatch.end})：${selectedMatch.text || '（空匹配）'}` : '' },
+      ]} />
+    </ToolWorkspaceHeader>
     <section className={styles.expressionPanel} aria-label="匹配设置">
       <div className={styles.expressionRow}>
         <label className={styles.patternLabel}><span>正则表达式</span><div className={styles.patternField}><span aria-hidden="true">/</span><input aria-label="正则表达式" spellCheck={false} value={input.pattern} onChange={(event) => change({ ...input, pattern: event.target.value })} placeholder="输入表达式，不含两侧斜杠" /><span aria-hidden="true">/</span></div></label>
@@ -134,7 +144,7 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
                     {!!match.groups.length && <div className={styles.groups}>{match.groups.map((group) => <div key={group.name}><span>组 {group.name}</span><code>{group.value === null ? '未参与匹配' : group.value === '' ? '（空字符串）' : group.value}{group.truncated && ' …（分组预览已截断）'}</code></div>)}{match.groupsTruncated && <small>仅显示前 32 个捕获分组。</small>}</div>}
                   </article>)}
         </div>
-        <div className={styles.panelFooter} role="status">{feedback || (current ? `本机匹配 · ${current.limited ? '已达展示上限，请缩小范围；' : ''}${current.matches.length} 个匹配 · ${current.elapsedMs} ms${input.flags.includes('g') ? '' : ' · 单次匹配（未启用 g）'}` : '所有匹配在本机运行，不上传文本。')}</div>
+        <div className={styles.panelFooter} role="status">{feedback || (current ? `本机匹配 · ${current.limited ? '已达展示上限，请缩小范围；' : ''}${current.matches.length} 个匹配 · ${current.elapsedMs} ms${input.flags.includes('g') ? '' : ' · 单次匹配（未启用 g）'}` : '匹配在本机运行，不自动发送文本。')}</div>
       </section>
     </div>
   </section>;

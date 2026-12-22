@@ -4,6 +4,7 @@ import { serialPayload } from '../bridge/serialBridge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AskAttachments, type AskAttachment } from './AskAttachments';
 import { excerptLimit } from './askAttachmentModel';
+import { askProfile, type AskSource } from './askProfiles';
 import { AskServiceSettings, describeError } from './AskServiceSettings';
 import { asUser, blankDraft, blankSession, commandText, conversation, createHistory, historySize, validateRequest,
   type AskDraft, type AskHistory, type AskSession, type AskTurn } from './askConversation';
@@ -21,21 +22,12 @@ type Props = {
 } & (
   | { tool?: 'serial'; onUseCommand(value: SerialCommand): void }
   | { tool: 'packet'; onUseCommand?: never }
+  | { tool: string; toolName: string; sources: AskSource[]; onUseCommand?: never }
 );
 
 type Review = { draft: AskDraft; previous: AskTurn[]; service: AskSettings; include: boolean; retry: boolean };
 // Only the service configuration is shared. Each tool keeps its own in-memory conversations and drafts.
-const histories = { serial: createHistory(), packet: createHistory() };
-const prompts = {
-  serial: [
-    { label: '按手册解析这段报文', question: '按手册解析这段报文' },
-    { label: '检查帧长和校验', question: '检查帧长和校验' },
-  ],
-  packet: [
-    { label: '按手册解析报文', question: '请按所附协议手册解析报文，列出字段、偏移、原始字节、字节序、数值和单位。缺少依据的字段请标为待确认。' },
-    { label: '解释选中字节', question: '请解释所选字节对应的字段和取值，说明偏移、字节序及换算过程。如果无法确定，请指出还需要哪些协议定义。' },
-  ],
-};
+const histories: Record<string, AskHistory> = Object.create(null);
 const title = (s: AskSession) => (s.turns[0]?.question || s.turns[0]?.refs[0]?.name || s.draft.question || s.draft.refs[0]?.name || '新对话').slice(0, 45);
 const sizeLimit = 16 * 1024 * 1024;
 const toggleIcon = <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>;
@@ -60,8 +52,11 @@ export function AskYiyiPanel(props: Props) {
   return <ToolConversation key={props.tool ?? 'serial'} {...props} />;
 }
 
-function ToolConversation({ tool = 'serial', open, expanded, onClose, onToggleExpand, quote, onUseCommand }: Props) {
-  const [store, setStore] = useState<AskHistory>(() => histories[tool]);
+function ToolConversation(props: Props) {
+  const { tool = 'serial', open, expanded, onClose, onToggleExpand, quote, onUseCommand } = props;
+  const toolName = 'toolName' in props ? props.toolName : tool === 'packet' ? '报文分析' : '串口';
+  const profile = askProfile(tool);
+  const [store, setStore] = useState<AskHistory>(() => histories[tool] ??= createHistory());
   const current = store.sessions.find(s => s.id === store.active)!;
   const { draft, turns } = current;
   const [service, setService] = useState<AskSettings>();
@@ -130,6 +125,14 @@ function ToolConversation({ tool = 'serial', open, expanded, onClose, onToggleEx
     edit({ refs:[...draft.refs,item] }); setAlertText('');
     setNotice(packetBytes && item.text.length > excerptLimit ? '报文较长，可能超出模型上下文。建议仅引用需要的字节。' : '');
     input.current?.focus({ preventScroll:true });
+  }
+  function snapshot(source: AskSource) {
+    try {
+      const text = source.getText();
+      if (!text.length) throw new Error('暂无可引用的内容。');
+      if (text.length > excerptLimit) throw new Error('内容超过 ' + excerptLimit + ' 个字符，请缩小范围或手动粘贴片段。');
+      add({ name: toolName + ' · ' + source.label, text });
+    } catch (e) { setAlertText(describeError(e)); }
   }
   useEffect(() => {
     if (!quote || usedQuote.current === quote.id) return;
@@ -200,32 +203,38 @@ function ToolConversation({ tool = 'serial', open, expanded, onClose, onToggleEx
   if (command) {
     try { serialPayload(command.text,command.mode,'none'); } catch (e) { commandError = describeError(e); }
   }
+  // Keep in-flight requests alive on collapse without rebuilding history on each device update.
+  if (!open) return null;
   const needsSession = review && !review.include && turns.length > 0;
   const requestError = review && needsSession && store.sessions.length >= 30 ? '已达 30 个会话，请先删除旧对话。'
     : review && historySize(store) > sizeLimit ? '会话容量已满，请先删除旧对话或减少附件。'
     : review ? validateRequest(conversation(review.draft,review.include ? review.previous : [])) : '';
   const busy = !!running;
-  return <section aria-label="问依依对话" className={styles.panel} hidden={!open}>
+  return <section aria-label="问依依对话" className={styles.panel}>
     <div className={styles.top}>
       <h3>{spark} 问依依</h3>
       <div className={styles.actions}>
         <button type="button" disabled={busy} onClick={newChat}>＋ 新建</button>
         <button type="button" disabled={busy} aria-pressed={listing} onClick={() => setListing(!listing)}>{listing ? '返回' : '历史'}</button>
-        <button type="button" aria-label={expanded ? '返回并排' : '放大对话'} title={expanded ? '返回并排' : '放大对话'} onClick={onToggleExpand}>{expanded ? '↙' : toggleIcon}</button>
+        <button className={styles.expand} type="button" aria-label={expanded ? '返回并排' : '放大对话'} title={expanded ? '返回并排' : '放大对话'} onClick={onToggleExpand}>{expanded ? '↙' : toggleIcon}</button>
         <button type="button" aria-label="收起问依依" onClick={onClose}>×</button>
       </div>
     </div>
     {listing ? <div className={styles.log}>
-      <div className={styles.muted}>{tool === 'packet' ? '报文分析对话' : '串口对话'} · 仅保留在当前客户端会话</div>
+      <div className={styles.muted}>{toolName}对话 · 仅保留在当前客户端会话</div>
       {store.sessions.map(s => <div key={s.id} className={styles.history}>
         <button aria-pressed={current.id === s.id} onClick={() => activate(s)}>{title(s)}<small>{s.turns.length} 轮 {s.draft.question || s.draft.refs.length ? '· 有草稿' : ''}</small></button>
         <button onClick={() => setDeleting(s)}>删除</button>
       </div>)}
     </div> : <>
+      {'sources' in props && <div className={styles.sources} role="group" aria-label="引用当前工具内容">
+        {props.sources.map(source => <button type="button" key={source.label} disabled={busy || source.disabled}
+          onMouseDown={e => e.preventDefault()} onClick={() => snapshot(source)}>{source.label}</button>)}
+      </div>}
       <div className={styles.log} ref={log} onScroll={e => { const n=e.currentTarget; follow.current = n.scrollHeight - n.clientHeight - n.scrollTop < 30; }}>
         {!turns.length && !busy && <div className={styles.empty}>
           <span>{spark}</span><strong>想问点什么？</strong>
-          <div>{tool === 'packet' ? '引用整帧或选中的字节，附上协议手册，询问字段含义。' : '粘贴数据、引用串口选区，或附上设备手册。'}</div>
+          <div>{profile.hint}</div>
           {!ready && <button onClick={() => setSettingsOpen(true)}>首次配置</button>}
         </div>}
         {turns.map((turn,index) => <div key={index} className={styles.turn}>
@@ -246,7 +255,7 @@ function ToolConversation({ tool = 'serial', open, expanded, onClose, onToggleEx
       </div>
       <div className={styles.bottom}>
         {!busy && !listing && !draft.question && !turns.length && <div className={styles.quick}>
-          {prompts[tool].map(({ label, question }) => <button key={label} onClick={() => { edit({question}); input.current?.focus(); }}>{label}</button>)}
+          {profile.prompts.map(({ label, question }) => <button key={label} onClick={() => { edit({question}); input.current?.focus(); }}>{label}</button>)}
         </div>}
         <div className={styles.editor}>
           {!!draft.refs.length && <div className={styles.refs}>{draft.refs.map((r,i) =>

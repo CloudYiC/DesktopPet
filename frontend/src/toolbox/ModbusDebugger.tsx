@@ -3,6 +3,7 @@ import { isNativeHost } from '../bridge/hostBridge';
 import { isModbusWrite, modbusCall, modbusFunctions, modbusProtocolAddress, modbusQuantityLimit, modbusReference,
   type ModbusConnection, type ModbusLog, type ModbusPoll, type ModbusRequest, type ModbusResult, type ModbusSnapshot } from '../bridge/modbusBridge';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { ToolDefinition } from './catalog';
 import styles from './ModbusDebugger.module.scss';
@@ -138,8 +139,24 @@ export function ModbusDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
   }, [result, previousValues, search, changesOnly, signed, bits]);
   const followLatest = () => { logAtEnd.current = true; logFollowing.current = true; setFollowLogs(true); setNewLogs(0); if (logRegion.current) logRegion.current.scrollTop = logRegion.current.scrollHeight; };
   const latestFrame = [...logs].reverse().find((line) => line.direction === 'TX' || line.direction === 'RX');
+  function quoteResults() {
+    if (!result || !rows.length) throw new Error('当前筛选条件下没有可引用的数据。');
+    const summary = `Modbus FC ${String(result.functionCode).padStart(2, '0')} · ${result.written ? '写入确认值' : '读取结果'} · ${time(result.timestamp)} · ${rows.length} 项${snapshot.pending ? '（刷新中，上次成功结果）' : ''}`;
+    // A full read can contain 2,000 bits. Keep even sparse filtered addresses explicit.
+    if (bits) return [summary, '协议地址:状态（1=ON，0=OFF）', rows.map((row) => `${row.address}:${row.value}`).join(' ')].join('\n');
+    return [summary, `协议地址\t参考编号\tHEX\t${signed ? '有符号' : '无符号'} 16 位`,
+      ...rows.map((row) => `${row.address}\t${modbusReference(result.functionCode, row.address)}\t${hex(row.value)}\t${displayValue(row.value)}`)].join('\n');
+  }
   return <section className={styles.workspace} data-testid="modbus-workspace">
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={[
+        { label: '引用筛选结果', disabled: !rows.length, getText: quoteResults },
+        { label: '引用最新报文', disabled: !latestFrame?.hex, getText: () => {
+          if (!latestFrame?.hex) throw new Error('暂无可引用的 Modbus 收发报文。');
+          return `Modbus ${latestFrame.direction} · ${time(latestFrame.timestamp)} · HEX\n${latestFrame.hex}`;
+        } },
+      ]} />
+    </ToolWorkspaceHeader>
     <div className={styles.workbench}>
     <div className={styles.controls} data-testid="modbus-controls">
     <section className={styles.connection} aria-label="Modbus 连接参数">

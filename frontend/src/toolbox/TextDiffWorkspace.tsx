@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { compareTexts, type DiffLine, type DiffResult } from './textDiffModel';
 import styles from './TextDiffWorkspace.module.scss';
 
@@ -63,26 +64,39 @@ export function TextDiffWorkspace({ onBack }: { onBack(): void }) {
     if (viewport && row) viewport.scrollTop += row.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 12;
   }
 
-  async function copyDiff() {
+  function diffText(start = 0, end = result.rows.length) {
     const lines = ['--- 原始文本', '+++ 修改后文本'];
-    result.rows.forEach((row) => {
+    for (let index = start; index < end; index += 1) {
+      const row = result.rows[index];
       if (row.kind === 'same') lines.push(`  ${row.left?.text ?? ''}`);
       else {
         if (row.left) lines.push(`- ${row.left.text}`);
         if (row.right) lines.push(`+ ${row.right.text}`);
       }
-    });
+    }
+    return lines.join('\n');
+  }
+
+  async function copyDiff() {
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await navigator.clipboard.writeText(diffText());
       setFeedback('差异已复制');
     } catch { setFeedback('无法访问剪贴板，请在对照区选择文字后复制。'); }
   }
 
   return (
     <section className={styles.workspace} onKeyDown={(event) => {
+      if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); compare(); }
     }}>
-      <ToolWorkspaceHeader title="文本比较" onBack={onBack} />
+      <ToolWorkspaceHeader title="文本比较" onBack={onBack}>
+        <ToolAsk sources={[
+          { label: '引用当前差异', disabled: dirty || !selectedGroup || !!error, getText: () => selectedGroup
+            ? diffText(selectedGroup.startRow, selectedGroup.endRow + 1) : '' },
+          { label: '引用原始文本', disabled: !left, getText: () => left },
+          { label: '引用修改后文本', disabled: !right, getText: () => right },
+        ]} />
+      </ToolWorkspaceHeader>
 
       <section className={styles.inputPanel} aria-label="比较文本输入">
         <div className={styles.inputToolbar}>

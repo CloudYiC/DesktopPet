@@ -1,0 +1,30 @@
+@use '../../../shared/tool-workspace/toolPalette' as p;
+
+.shell {
+  container: ask-workspace / inline-size;
+  min-width: 0;
+  header > button.toggle {
+    display: inline-flex; flex: none; gap: 5px; align-items: center; justify-content: center;
+    min-height: 30px; margin-left: auto; padding: 3px 10px; border: 1px solid #dcd3f5;
+    border-radius: 8px; cursor: pointer; color: p.$violet; background: p.$violet-soft;
+    font-weight: 600; line-height: 1.4; font-family: inherit; font-size: .8125rem; white-space: nowrap;
+    &:hover, &[aria-expanded=true] { background: p.$violet; color: white; border-color: p.$violet; }
+  }
+}
+
+.workspace, .panel, .portal { min-width: 0; min-height: 0; }
+.panel, .portal { height: 100%; }
+.shell:not([data-ask-layout=closed]) {
+  .layout { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: calc(100dvh - 28px); }
+  .workspace { display: none; }
+}
+
+@container ask-workspace (min-width: 960px) {
+  .shell[data-ask-layout=split] {
+    .layout { grid-template-columns: minmax(0, 1fr) clamp(320px, 33cqw, 460px); gap: 12px; }
+    .workspace {
+      display: block; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      container: ask-tool / inline-size;
+    }
+  }
+}

@@ -53,7 +53,21 @@ function geometry(source, file) {
   for (const file of styleFiles) {
     const before = execFileSync('git', ['show', `HEAD:${file}`], { cwd: root, encoding: 'utf8' });
     const after = fs.readFileSync(path.join(root, file), 'utf8');
-    assert.deepEqual(geometry(after, file), geometry(before, file), `${file}: only paint may change; preserve all layout/font/scroll declarations`);
+    // The new dock reuses an existing compact breakpoint; check it independently
+    // so no changes to the normal workspace geometry go unnoticed.
+    function normalGeometry(source) {
+      const rules = geometry(source, file);
+      const media = file.endsWith('/DatabaseStudio.module.scss') ? 1100 : file.endsWith('/ImageToolbox.module.scss') ? 1050 : null;
+      if (!media) return rules;
+      const dock = rules.filter(([key]) => key.startsWith('@container ask-tool '));
+      if (dock.length) {
+        const compact = rules.filter(([key]) => key.startsWith('@media (max-width: ' + media + 'px) > '));
+        const selectors = rows => rows.map(([key, props]) => [key.slice(key.indexOf(' > ')),props]);
+        assert.deepEqual(selectors(dock), selectors(compact), file + ': dock must reuse the compact layout');
+      }
+      return rules.filter(([key]) => !key.startsWith('@container ask-tool '));
+    }
+    assert.deepEqual(normalGeometry(after), normalGeometry(before), `${file}: only paint may change; preserve all layout/font/scroll declarations`);
   }
   console.log(`PASS paint-only guard: ${styleFiles.length} styles preserve layout, font, sizing and scrolling declarations.`);
 

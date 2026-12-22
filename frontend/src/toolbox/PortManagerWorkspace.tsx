@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { requestPortEntries, terminatePortProcess } from '../bridge/hostBridge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ToolAsk } from '../assistant/ToolAsk';
 import type { PortEntry } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
@@ -60,7 +61,24 @@ export function PortManagerWorkspace({ tool, onBack }: { tool: ToolDefinition; o
     } finally { operationPending.current = false; if (alive.current) setTerminating(false); }
   };
   return <section className={styles.workspace} data-testid="port-manager-workspace">
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={[{
+        label: '引用筛选统计', disabled: !filtered.length || busy || terminating || !!error,
+        getText: () => {
+          if (!filtered.length) throw new Error('当前没有符合条件的端口。');
+          const tcp = filtered.filter(entry => entry.protocol === 'TCP').length;
+          const processes = new Set(filtered.filter(entry => entry.processId > 0).map(entry => entry.processId));
+          const states = { listening: 0, connected: 0, waiting: 0, neutral: 0 };
+          for (const entry of filtered) states[stateTone(entry.state)]++;
+          const port = filtered[0].localPort;
+          return [
+            `当前筛选：${filtered.length} 条记录（TCP ${tcp}，UDP ${filtered.length - tcp}），关联 ${processes.size} 个进程`,
+            `状态：监听 ${states.listening}，已连接 ${states.connected}，等待或关闭 ${states.waiting}，其他 ${states.neutral}`,
+            filtered.every(entry => entry.localPort === port) ? `本地端口：${port}` : '',
+          ].filter(Boolean).join('\n');
+        },
+      }]} />
+    </ToolWorkspaceHeader>
     <div className={styles.overview} aria-label="端口统计">
       <article data-tone="slate"><span>全部端口</span><strong>{entries.length}</strong></article>
       <article data-tone="teal"><span>TCP</span><strong>{tcpCount}</strong></article>

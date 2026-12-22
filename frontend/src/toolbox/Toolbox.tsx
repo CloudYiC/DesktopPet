@@ -8,6 +8,7 @@ import {
   toolsForCategory,
 } from './catalog';
 import styles from './Toolbox.module.scss';
+import { AskWorkspace } from '../assistant/ToolAsk';
 import { DatabaseStudio } from './DatabaseStudio';
 import { ImageToolbox } from './ImageToolbox';
 import { SoftwareUninstaller } from './SoftwareUninstaller';
@@ -67,46 +68,27 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
   }, []);
 
   if (activeTool) {
-    if (activeTool.id === 'system-inspector') {
-      return <SystemCenterWorkspace tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'port-manager') {
-      return <PortManagerWorkspace tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'database-studio') {
-      return <DatabaseStudio tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'image-toolbox') {
-      return <ImageToolbox tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'software-uninstaller') {
-      return <SoftwareUninstaller tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'packet-inspector') {
-      return <PacketInspector tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'network-debugger') {
-      return <NetworkDebugger tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'serial-debugger') {
-      return <SerialDebugger tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'mqtt-debugger') {
-      return <MqttDebugger tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'modbus-debugger') {
-      return <ModbusDebugger tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'diff') {
-      return <TextDiffWorkspace onBack={() => setActiveToolId(null)} />;
-    }
-    if (activeTool.id === 'regex') {
-      return <RegexWorkspace key={activeTool.id} onBack={() => setActiveToolId(null)} />;
-    }
-    if (['timestamp', 'uuid', 'password'].includes(activeTool.id)) {
-      return <UtilitySpecializedWorkspace key={activeTool.id} tool={activeTool} onBack={() => setActiveToolId(null)} />;
-    }
-    return <UtilityCodecWorkspace key={activeTool.id} tool={activeTool} onBack={() => setActiveToolId(null)} />;
+    const props = { tool: activeTool, onBack: () => setActiveToolId(null) };
+    // These two inspectors have specialized selection and command workflows.
+    if (activeTool.id === 'packet-inspector') return <PacketInspector {...props} />;
+    if (activeTool.id === 'serial-debugger') return <SerialDebugger {...props} />;
+    const renderTool = () => {
+      switch (activeTool.id) {
+        case 'system-inspector': return <SystemCenterWorkspace {...props} />;
+        case 'port-manager': return <PortManagerWorkspace {...props} />;
+        case 'database-studio': return <DatabaseStudio {...props} />;
+        case 'image-toolbox': return <ImageToolbox {...props} />;
+        case 'software-uninstaller': return <SoftwareUninstaller {...props} />;
+        case 'network-debugger': return <NetworkDebugger {...props} />;
+        case 'mqtt-debugger': return <MqttDebugger {...props} />;
+        case 'modbus-debugger': return <ModbusDebugger {...props} />;
+        case 'diff': return <TextDiffWorkspace onBack={props.onBack} />;
+        case 'regex': return <RegexWorkspace onBack={props.onBack} />;
+        case 'timestamp': case 'uuid': case 'password': return <UtilitySpecializedWorkspace {...props} />;
+        default: return <UtilityCodecWorkspace {...props} />;
+      }
+    };
+    return <AskWorkspace key={activeTool.id} tool={activeTool}>{renderTool()}</AskWorkspace>;
   }
 
   return (

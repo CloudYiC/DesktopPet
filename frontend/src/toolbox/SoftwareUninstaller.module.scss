@@ -16,7 +16,7 @@ $line: #dfe6ed;
 .workspace input:not([type='checkbox']) { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid $line; border-radius: 7px; background: $sand; color: $ink; }
 .workspace h3, .workspace h4 { margin: 0; color: $ink; font-size: 1rem; font-weight: 650; }
 .topbar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
-.topbar > header { margin: 0; min-width: 0; }
+.topbar > header { flex: 1; margin: 0; min-width: 0; }
 .topbar > button { flex-shrink: 0; border: 0; background: transparent; }
 .contentGrid { display: grid; min-width: 0; min-height: 0; flex: 1; grid-template-columns: 236px minmax(0, 1fr); gap: 10px; }
 .inventory, .detail { min-width: 0; min-height: 0; border: 1px solid $line; border-radius: 12px; background: $paper; box-shadow: 0 3px 12px #24354a05; }
@@ -120,12 +120,14 @@ $line: #dfe6ed;
 @media (max-width: 960px), (max-height: 740px) {
   .workspace { height: auto; min-height: calc(100dvh - 28px); }.contentGrid { min-height: 700px; flex: 0 0 auto; }.residualTable { min-height: 265px; }.inventory { max-height: 800px; }.detail { min-height: 700px; }
 }
-@media (max-width: 960px) {
+@mixin compactInventory {
   .contentGrid { grid-template-columns: 180px minmax(0, 1fr); }.softwareSummary { flex-wrap: wrap; }.summaryActions { width: 100%; justify-content: flex-end; margin: 3px 0; }.installPath { gap: 6px; }
   .tableHeader, .residualRow, .focusedRow { grid-template-columns: 20px minmax(0, 1fr) 70px; }.tableHeader > span:nth-child(3), .residualRow > span:nth-child(3), .focusedRow > span:nth-child(3) { display: none; }
   .filters { gap: 5px; padding: 6px 0; }.filters > button { padding: 4px 7px; }.pathDetail header { flex-wrap: wrap; }.pathDetail header > div { gap: 10px; }.cleanupBar { flex-wrap: wrap; padding: 8px 0; gap: 7px 10px; }
   .detailFeedback { order: 1; flex-basis: 100%; }
 }
+@media (max-width: 960px) { @include compactInventory; }
+@container ask-tool (max-width: 765px) { @include compactInventory; }
 @media (max-width: 690px) {
   .contentGrid { grid-template-columns: minmax(0, 1fr); }.inventory { max-height: 280px; }.detail { min-height: 730px; }.metadata { grid-template-columns: minmax(0, 1fr); }.metadataWide { grid-column: auto; }
   .topbar { flex-wrap: wrap; gap: 5px; }.topbar > button { margin-left: auto; }.cleanupBar > span { white-space: normal; }.tabs { gap: 5px; }.tabs > span { font-size: .75rem; }

@@ -121,3 +121,8 @@
 .connectionRow label, .multicastRow label { display: grid; gap: 4px; min-width: 0; color: p.$muted; font-size: .75rem; }
 .connectionRow button, .multicastRow button { min-height: 36px; }
 .packetTitle { margin-top: 8px; }
+@container ask-tool (max-width: 880px) {
+  .workbench { grid-template-columns: minmax(287px, 42%) minmax(0, 1fr); gap: 10px; }
+  .card { padding: 10px; }
+  .logPanel footer span:last-child { display: none; }
+}

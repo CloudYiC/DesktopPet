@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import {
   isNativeHost,
@@ -32,6 +33,9 @@ const stateText: Record<string, string> = {
 const errorText = (reason: unknown) => reason instanceof Error ? reason.message : '操作失败，请重试。';
 const timeText = (value: number) => `${new Date(value).toLocaleTimeString('zh-CN', { hour12: false })}.${String(value % 1000).padStart(3, '0')}`;
 const spacedHex = (hex: string) => hex.match(/../g)?.join(' ').toUpperCase() ?? '';
+function quoteMessage(kind: string, topic: string, qos: number, retained: boolean, mode: MqttPayloadMode, content: string) {
+  return `MQTT ${kind} · QoS ${qos} · Retain ${retained}\n主题：${topic}\n载荷（${mode === 'hex' ? 'HEX' : '文本'}）：\n${content || '（空载荷，0 字节）'}`;
+}
 type FeedbackScope = 'connection' | 'subscription' | 'publish';
 
 function textFromHex(hex: string) {
@@ -365,7 +369,17 @@ export function MqttDebugger({ tool, onBack }: { tool: ToolDefinition; onBack():
 
 
   return <section className={styles.workspace} data-testid="mqtt-workspace">
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={[
+        { label: '引用选中消息', disabled: !selected, getText: () => {
+          if (!selected) throw new Error('请先在消息记录中选择一条消息。');
+          if (selected.payloadHex && !selectedContent) throw new Error('载荷包含不可见字符，请切换到 HEX 后引用。');
+          return quoteMessage(selected.kind === 'message' ? 'RX 接收' : 'TX 发布', selected.topic ?? '', selected.qos ?? 0, !!selected.retain, contentMode, selectedContent);
+        } },
+        { label: '引用发布草稿', disabled: !publishTopic && !payload, getText: () =>
+          quoteMessage('发布草稿', publishTopic, publishQos, retain, payloadMode, payload) },
+      ]} />
+    </ToolWorkspaceHeader>
     <div className={styles.workbench}>
       <aside className={styles.controls} data-testid="mqtt-controls" aria-label="MQTT 操作面板">
         <section className={styles.connection} aria-label="MQTT 连接参数">

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { requestSystemSnapshot } from '../bridge/hostBridge';
+import { ToolAsk } from '../assistant/ToolAsk';
 import type { SystemSnapshot } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
@@ -66,7 +67,22 @@ export function SystemCenterWorkspace({ tool, onBack }: SystemCenterProps) {
   return (
     <section className={styles.workspace} data-testid="system-center-workspace">
       <div className={styles.topbar}>
-        <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+        <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+          <ToolAsk sources={[{
+            label: '引用系统摘要', disabled: !snapshot || busy || !!error,
+            getText: () => {
+              if (!snapshot) throw new Error('请先刷新系统信息。');
+              // Allow-list general specifications, never the full snapshot or device identifiers.
+              return [
+                `操作系统：${snapshot.operatingSystem} ${osDetail(snapshot)}`,
+                `处理器：${snapshot.physicalCores || '未知'} 核，${snapshot.logicalProcessors} 个逻辑处理器`,
+                `物理内存：共 ${formatBytes(snapshot.totalMemoryBytes)}，可用 ${formatBytes(snapshot.availableMemoryBytes)}`,
+                `系统盘：共 ${formatBytes(snapshot.systemDiskTotalBytes)}，可用 ${formatBytes(snapshot.systemDiskFreeBytes)}`,
+                `活动网络适配器：${snapshot.activeNetworkAdapters} 个`,
+              ].join('\n');
+            },
+          }]} />
+        </ToolWorkspaceHeader>
         <button className={styles.refresh} type="button" disabled={busy} onClick={() => void refresh()}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.4 7a8 8 0 0 1 13.2-1L20 8M4 16l1.4 2A8 8 0 0 0 18.6 17" /></svg>
           {busy ? '读取中…' : '刷新信息'}

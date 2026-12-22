@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PacketTemplateDialog } from './PacketTemplateDialog';
 import { PacketTemplateEditor } from './PacketTemplateEditor';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import type { ToolDefinition } from './catalog';
 import { createDefaultPacketDraft, validatePacketDraft, encodePacketPayload, convertPacketPayloadMode, isMulticastHost, encodeNetworkPayload, packetNetworkMode,
@@ -50,6 +51,8 @@ function logPayload(event: NetworkDebugEvent, mode: 'text' | 'hex' | 'escaped') 
   catch { return event.dataHex; }
 }
 
+const formatLabel = { text: '文本', hex: 'HEX', escaped: '转义字节' };
+
 
 /** One native session for connection debugging and saved-packet workflows. */
 export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(): void }) {
@@ -70,6 +73,19 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const [snapshot, setSnapshot] = useState<NetworkSessionSnapshot | null>(null);
   const [events, setEvents] = useState<LogEvent[]>([]);
   const [logMode, setLogMode] = useState<'text' | 'hex' | 'escaped'>('text');
+  const recent = useMemo(() => {
+    const entries: { received?: LogEvent; sent?: LogEvent } = {};
+    for (let i = events.length - 1; i >= 0 && !(entries.received && entries.sent); i--) {
+      const event = events[i];
+      if (event.kind === 'received' || event.kind === 'sent') entries[event.kind] ??= event;
+    }
+    return entries;
+  }, [events]);
+  function quoteTraffic(event?: LogEvent) {
+    if (!event?.dataHex) throw new Error('暂无可引用的收发数据。');
+    const direction = event.kind === 'received' ? 'RX 接收' : 'TX 发送';
+    return `网络记录 · ${direction} · ${event.byteLength} B · ${formatLabel[logMode]}视图\n${logPayload(event, logMode)}`;
+  }
   const [showTime, setShowTime] = useState(true);
   const [follow, setFollow] = useState(true);
   const [unseen, setUnseen] = useState(false);
@@ -370,7 +386,14 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const connectLabel = mode === 'tcp-server' ? '开始监听' : mode === 'udp' ? '绑定端口' : '连接服务';
   const disconnectLabel = mode === 'tcp-server' ? '停止监听' : mode === 'udp' ? '解除绑定' : '断开连接';
   return <section className={styles.workspace} data-testid="network-workspace">
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={[
+        { label: '引用最近接收', disabled: !recent.received?.dataHex, getText: () => quoteTraffic(recent.received) },
+        { label: '引用最近发送', disabled: !recent.sent?.dataHex, getText: () => quoteTraffic(recent.sent) },
+        { label: '引用发送草稿', disabled: !draft.payload, getText: () =>
+          `${modeName(mode)} 发送草稿 · ${formatLabel[draft.dataMode]} · 行尾：${draft.lineEnding && draft.lineEnding !== 'none' ? draft.lineEnding.toUpperCase() : '不添加'}\n${draft.payload}` },
+      ]} />
+    </ToolWorkspaceHeader>
     <ActionToast toast={toast} onDismiss={dismiss} />
     <div className={styles.modeBar}>
       <div className={styles.modeTabs} role="tablist" aria-label="网络模式">{networkModes.map((value, index) => <button key={value} role="tab" aria-selected={mode === value} aria-pressed={mode === value} tabIndex={mode === value ? 0 : -1} disabled={busy} onClick={() => changeNetworkMode(value)} onKeyDown={(event) => {

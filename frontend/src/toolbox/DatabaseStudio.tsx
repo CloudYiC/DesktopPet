@@ -4,6 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { DatabaseObject, DatabaseOverview, DatabaseQueryResult } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { DatabaseSqlEditor } from './DatabaseSqlEditor';
 import { quoteIdentifier, resultToTsv } from './databaseWorkbenchModel';
 import styles from './DatabaseStudio.module.scss';
@@ -44,6 +45,7 @@ export function DatabaseStudio({ tool, onBack }: { tool: ToolDefinition; onBack(
   const pendingConfirmation = useRef<DatabaseConfirmation | null>(null);
   const operation = useRef({ active: false, generation: 0, mounted: true });
   const rightPane = useRef<HTMLDivElement>(null);
+  const editorPane = useRef<HTMLElement>(null);
   const dragOrigin = useRef<{ y: number; value: number; height: number } | null>(null);
   const selected = overview?.objects.find((item) => objectKey(item) === selection) ?? null;
   const canPreview = selected?.type === 'table' || selected?.type === 'view';
@@ -176,16 +178,13 @@ export function DatabaseStudio({ tool, onBack }: { tool: ToolDefinition; onBack(
     try { await navigator.clipboard.writeText(text); if (current(generation)) setFeedback(`${label}已复制`); }
     catch { if (current(generation)) setFeedback('复制失败，请检查剪贴板权限。'); }
   }
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-        event.preventDefault();
-        if (!event.repeat && tab === 'query') void execute();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  });
+  function selectedSql() {
+    const editor = editorPane.current?.querySelector('textarea');
+    if (!editor || editor.selectionStart === editor.selectionEnd) {
+      throw new Error('请先在 SQL 编辑器中选中要引用的语句。');
+    }
+    return editor.value.slice(editor.selectionStart, editor.selectionEnd);
+  }
   function startResize(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !rightPane.current) return;
     event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId);
@@ -194,7 +193,12 @@ export function DatabaseStudio({ tool, onBack }: { tool: ToolDefinition; onBack(
   const resultStatus = queryBusy ? '执行中…' : error ? '操作失败' : result ? `执行成功 · ${result.rows.length} 行 · ${result.elapsedMilliseconds} ms` : '尚未执行';
 
   return <section className={styles.databaseStudio}>
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={[
+        { label: '引用选中 SQL', disabled: !overview || busy || tab !== 'query' || !sql, getText: selectedSql },
+        { label: '引用对象定义', disabled: busy || !selected?.sql, getText: () => selected?.sql ?? '' },
+      ]} />
+    </ToolWorkspaceHeader>
     <section className={styles.databaseToolbar} aria-label="数据库文件">
       <div className={styles.fileRow}>
         <div className={styles.fileIdentity}><i aria-hidden="true">▤</i><span><strong>{overview?.fileName ?? '尚未打开数据库'}</strong><small title={overview?.path}>{overview?.path ?? 'SQLite · 选择本机数据库文件'}</small></span></div>
@@ -241,7 +245,12 @@ export function DatabaseStudio({ tool, onBack }: { tool: ToolDefinition; onBack(
         </header>
         <div className={styles.activePanel} role="tabpanel" id="db-active-panel" aria-labelledby={`db-tab-${tab}`}>
           {tab === 'query' ? <div ref={rightPane} className={styles.querySplit} style={{ '--editor-share': `${split}%` } as CSSProperties}>
-            <section className={styles.editorPane} aria-label="SQL 查询">
+            <section ref={editorPane} className={styles.editorPane} aria-label="SQL 查询" onKeyDown={(event) => {
+              if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                event.preventDefault();
+                if (!event.repeat) void execute();
+              }
+            }}>
               <header className={styles.editorActions}>
                 <button role="switch" aria-label="只读模式" aria-checked={!writeEnabled} disabled={busy} className={`${styles.writeSwitch} ${writeEnabled ? styles.writeActive : ''}`} onClick={toggleReadOnly}><span>{writeEnabled ? '允许写入' : '只读模式'}</span><i /></button>
                 <div><button disabled={busy} onClick={() => setSql('')}>清空</button><button className={styles.primaryAction} disabled={busy || !sql.trim() || sqlTooLarge} onClick={() => void execute()}>{queryBusy ? '执行中…' : '▶ 运行 SQL'}<kbd>Ctrl Enter</kbd></button></div>

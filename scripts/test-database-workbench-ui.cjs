@@ -156,7 +156,7 @@ const { chromium } = require('playwright');
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:3002/?mode=dashboard');
     await page.getByRole('button', { name: /^工具首页/ }).click();
     const cards = page.getByRole('article').filter({ has: page.getByRole('button', { name: '打开', exact: true }) });
-    assert.equal(await cards.count(), 21, 'Number Format stays removed; native debuggers and Packet Sender are available');
+    assert.equal(await cards.count(), 20, 'Packet sending is part of the network debugger');
     assert.equal(await page.getByRole('heading', { name: '数字格式化', exact: true }).count(), 0);
     const card = cards.filter({ has: page.getByRole('heading', { name: '数据库工作台', exact: true }) });
     const description = await card.locator('p').innerText();
@@ -270,6 +270,19 @@ const { chromium } = require('playwright');
     assert.ok(Math.abs(syntaxScroll.inputLeft - syntaxScroll.highlightLeft) <= 1 && Math.abs(syntaxScroll.inputTop - syntaxScroll.highlightTop) <= 1,
       `SQL highlighting follows the caret at maximum scrolling: ${JSON.stringify(syntaxScroll)}`);
     assert.ok(Math.abs(syntaxScroll.inputTop - syntaxScroll.gutterTop) <= 1, 'SQL line numbers follow vertical scrolling');
+
+    // Quoting SQL never includes unselected statements or executes editor shortcuts.
+    await editor.fill('SELECT 42; SELECT 99;');
+    await editor.evaluate(el => el.setSelectionRange(0, 10));
+    const beforeAsk = await requestCount('database.execute');
+    await button('问依依').click();
+    await button('引用选中 SQL').click();
+    const chat = page.locator('section[aria-label="问依依对话"]');
+    assert.equal(await chat.locator('details pre').textContent(), 'SELECT 42;');
+    await chat.getByLabel('向依依提问').press('Control+Enter');
+    assert.equal(await requestCount('database.execute'), beforeAsk);
+    if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+    await button('收起问依依').click();
 
     // A synchronous duplicate keyboard shortcut must not send concurrent requests.
     await setFixture({ delay: 350 });
@@ -401,7 +414,7 @@ const { chromium } = require('playwright');
     await expectLayout(1280, 800);
     assert.deepEqual(runtimeErrors, [], 'No uncaught browser errors');
     assert.deepEqual(nativeDialogs, [], 'No browser-native alert or confirm dialogs');
-    console.log('PASS: 21-tool catalog, database rename, synthetic native bridge, grouped schema/search, structure/DDL tabs, results/TSV, split resize, independent scrolling, six viewport sizes, duplicate-query guard, errors, read-only/write confirmations, connection cancellation/close/new.');
+    console.log('PASS: 20-tool catalog, selected SQL references, synthetic database bridge, schema, DDL, results, layouts, shortcuts and write confirmations.');
     console.log(`Screenshots: ${output}`);
   } finally {
     await context.close();

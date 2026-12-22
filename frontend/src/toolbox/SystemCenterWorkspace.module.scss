@@ -10,7 +10,7 @@ $line: #e1e7ee;
 .workspace button:disabled { cursor: default; opacity: .6; }
 .workspace button:focus-visible, .panel:focus-visible { outline: 2px solid $teal; outline-offset: 3px; }
 .topbar { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.topbar > header { min-width: 0; }
+.topbar > header { flex: 1; min-width: 0; }
 .topbar > header h2 { color: $ink; }
 .refresh { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; flex-shrink: 0; gap: 7px; padding: 7px 13px; border: 1px solid color-mix(in srgb, $teal 28%, $line); border-radius: 8px; color: $deep; background: #f6fbfa; font-weight: 600 !important; white-space: nowrap; }
 .refresh:hover:not(:disabled) { background: #e9f5f3; }

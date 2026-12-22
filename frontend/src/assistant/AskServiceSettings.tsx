@@ -54,7 +54,7 @@ export function AskServiceSettings({ onSaved, onClose }: {
         const next = await saveAskSettings(input);
         if (op.signal.aborted) return;
         reset(next);
-        setMessage(next.enabled ? '已保存，串口调试助手和十六进制报文分析器均可使用问依依。' : '问依依已停用。');
+        setMessage(next.enabled ? '已保存，所有桌面工具均可使用问依依。' : '问依依已停用。');
         onSaved?.(next);
       }
     } catch (reason) { if (!op.signal.aborted) setError(describeError(reason)); }
@@ -62,7 +62,7 @@ export function AskServiceSettings({ onSaved, onClose }: {
   }
   const fields = <div className={styles.service}>
     {!loaded ? <div className={styles.row}>{busy ? '正在读取本机配置…' : <button onClick={load}>重新读取</button>}</div> : <>
-      <label className={styles.check}><input type="checkbox" checked={draft.enabled} disabled={!!busy} onChange={e => change({ enabled: e.target.checked })} />启用问依依 · 串口调试助手与十六进制报文分析器</label>
+      <label className={styles.check}><input type="checkbox" checked={draft.enabled} disabled={!!busy} onChange={e => change({ enabled: e.target.checked })} />启用问依依 · 所有桌面工具</label>
       <label>服务地址（兼容 Chat Completions）
         <input autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={1024} value={draft.baseUrl} disabled={!!busy} placeholder="https://服务地址/v1" onChange={e => change({ baseUrl:e.target.value })} />
       </label>

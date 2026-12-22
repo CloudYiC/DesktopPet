@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { executeTool } from '../bridge/hostBridge';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import type { ToolDefinition } from './catalog';
 import type { ToolExecuteRequest } from '../types';
 import { boundedInteger, localDateText, timestampMilliseconds, unixSecondsText } from './utilitySpecializedModel';
@@ -132,12 +133,23 @@ function SpecializedWorkspace({ tool, onBack }: Props) {
   const uuidValues = current?.value.split(/\r?\n/).filter(Boolean) ?? [];
   const operationLabel = operation === 'strong' ? '大小写字母 + 数字 + 符号' : operation === 'letters-digits' ? '大小写字母 + 数字' : '仅数字';
   const action = isTimestamp ? '转换时间' : isUuid ? '生成 UUID' : '生成密码';
+  // Keep the generated password out of every reference, even when visibly revealed.
+  const askSources = isPassword ? [
+    { label: '引用生成规则', getText: () => `长度：${boundedInteger(input, 4, 128, '密码长度')}；字符类型：${operationLabel}` },
+  ] : isUuid ? [
+    { label: '引用生成设置', getText: () => `UUID ${operation}，数量：${boundedInteger(input, 1, 50, 'UUID 数量')}` },
+    { label: '引用 UUID 列表', disabled: !fresh, getText: () => uuidValues.join('\n') },
+  ] : [
+    { label: '引用时间戳', disabled: !input, getText: () => `Unix ${operation === 'seconds' ? '秒' : '毫秒'}：${input}` },
+    { label: '引用转换结果', disabled: !fresh, getText: () => values.map(item => `${item.label}：${item.value}`).join('\n') },
+  ];
 
   return (
     <section className={styles.workspace} data-testid="specialized-workspace" onKeyDown={(event) => {
+      if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void run(); }
     }}>
-      <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+      <ToolWorkspaceHeader title={tool.name} onBack={onBack}><ToolAsk sources={askSources} /></ToolWorkspaceHeader>
       <section className={styles.controls} aria-label="工具参数">
         <div className={styles.controlHeading}>
           <h3>{isTimestamp ? '时间戳转换' : isUuid ? '生成设置' : '密码设置'}</h3>
@@ -166,7 +178,7 @@ function SpecializedWorkspace({ tool, onBack }: Props) {
           </div>
         </div>
         <div className={styles.controlFooter}>
-          <span>{isTimestamp ? `输入单位：${operation === 'seconds' ? '秒' : '毫秒'} · 不自动猜测单位` : isUuid ? '使用系统安全随机源；结果仅保留在本次页面中。' : `${operationLabel} · 长度 4–128`}</span>
+          <span>{isTimestamp ? `输入单位：${operation === 'seconds' ? '秒' : '毫秒'} · 不自动猜测单位` : isUuid ? '使用系统安全随机源，在本机生成。' : `${operationLabel} · 长度 4–128`}</span>
           <button type="button" onClick={clear}>{isTimestamp ? '清空' : '清空结果'}</button>
         </div>
       </section>

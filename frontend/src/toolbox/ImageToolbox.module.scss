@@ -100,5 +100,7 @@ $line: palette.$line;
 .previews figure:last-child figcaption { color: palette.$teal; background: #eff7f5; }
 .sourceBar > button:hover:not(:disabled), .pickActions button:hover:not(:disabled) { background: palette.$teal-soft; border-color: #a5ceca; }
 .saveBar button:hover:not(:disabled), .dropZone button:hover:not(:disabled) { background: $teal-dark; }
-@media (max-width: 1050px) { .editorGrid { grid-template-columns: 228px minmax(0, 1fr); gap: 10px; } .controls { padding: 10px; } .previewPane { padding: 10px; } }
+@mixin compactImage { .editorGrid { grid-template-columns: 228px minmax(0, 1fr); gap: 10px; } .controls { padding: 10px; } .previewPane { padding: 10px; } }
+@media (max-width: 1050px) { @include compactImage; }
+@container ask-tool (max-width: 830px) { @include compactImage; }
 @media (max-width: 800px) { .editorGrid { grid-template-columns: 208px minmax(0, 1fr); gap: 8px; } .previews { gap: 6px; } .imageStage { padding: 5px; } .colorInput { gap: 5px; } .previewHeading h2 { font-size: .875rem; } .saveBar span br { display: none; } }

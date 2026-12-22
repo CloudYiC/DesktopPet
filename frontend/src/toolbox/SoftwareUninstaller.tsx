@@ -13,6 +13,7 @@ import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ToolAsk } from '../assistant/ToolAsk';
 import styles from './SoftwareUninstaller.module.scss';
 
 type Category = 'all' | 'shortcut' | 'program' | 'personal';
@@ -228,7 +229,25 @@ export function SoftwareUninstaller({ tool, onBack }: { tool: ToolDefinition; on
   };
 
   return <section className={styles.workspace} data-testid="software-uninstaller-workspace">
-    <div className={styles.topbar}><ToolWorkspaceHeader title={tool.name} onBack={onBack} /><button type="button" disabled={!!busy} onClick={() => void loadEntries()} aria-label="刷新软件列表">↻ {busy === 'list' ? '读取中…' : '刷新列表'}</button></div>
+    <div className={styles.topbar}>
+      <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+        <ToolAsk sources={[{
+          label: '引用软件摘要', disabled: !selected || !!busy || !!listError,
+          getText: () => {
+            if (!selected) throw new Error('请先选择软件。');
+            const name = /[\\/@\r\n]|\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(selected.displayName) ? '名称已省略' : selected.displayName;
+            const summary = [`所选软件：${name}`, `安装范围：${selected.currentUser ? '当前用户' : '所有用户'}`];
+            if (plan?.softwareId === selected.id) {
+              const counts = categories.filter(({ value }) => value !== 'all').map(({ value, label }) =>
+                `${label} ${residuals.filter(item => categoryOf(item) === value).length} 项`);
+              summary.push(`关联位置${plan.scanTruncated ? '（扫描受限）' : ''}：${counts.join('，')}`);
+            } else summary.push('尚未扫描关联位置。');
+            return summary.join('\n');
+          },
+        }]} />
+      </ToolWorkspaceHeader>
+      <button type="button" disabled={!!busy} onClick={() => void loadEntries()} aria-label="刷新软件列表">↻ {busy === 'list' ? '读取中…' : '刷新列表'}</button>
+    </div>
     <div className={styles.contentGrid}>
       <aside className={styles.inventory} aria-label="已安装软件">
         <header><div><h3>已安装软件</h3><span>{entries.length}</span></div><input aria-label="搜索已安装软件" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索软件、厂商…" /></header>

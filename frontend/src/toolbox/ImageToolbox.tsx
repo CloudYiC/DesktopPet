@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { requestImageSave } from '../bridge/hostBridge';
+import { ToolAsk } from '../assistant/ToolAsk';
 import type { ImageExportFormat } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
@@ -8,7 +9,7 @@ import { encodeOutput, estimateBackground, makeCanvas, toHex, toRgb } from './im
 import styles from './ImageToolbox.module.scss';
 
 interface SourceImage {
-  fileName: string; baseName: string; sizeBytes: number;
+  fileName: string; baseName: string; sizeBytes: number; inputFormat: string;
   width: number; height: number; objectUrl: string;
 }
 interface RenderedImage { dataUrl: string; width: number; height: number; sizeBytes: number; key: string; replacedPixels: number }
@@ -93,7 +94,8 @@ export function ImageToolbox({ tool, onBack }: { tool: ToolDefinition; onBack():
       if (sequence !== loadSequence.current) { URL.revokeObjectURL(objectUrl); return; }
       if (image.naturalWidth * image.naturalHeight > 60_000_000) throw new Error('图片像素超过 6000 万，请先缩小后再处理。');
       const estimated = estimateBackground(image); imageElement.current = image;
-      setSource({ fileName: file.name, baseName: file.name.replace(/\.[^.]+$/, '') || 'converted-image', sizeBytes: file.size, width: image.naturalWidth, height: image.naturalHeight, objectUrl });
+      const inputFormat = /^image\/(png|jpeg|webp|bmp|gif)$/i.exec(file.type)?.[1].toUpperCase() ?? '其他格式';
+      setSource({ fileName: file.name, baseName: file.name.replace(/\.[^.]+$/, '') || 'converted-image', inputFormat, sizeBytes: file.size, width: image.naturalWidth, height: image.naturalHeight, objectUrl });
       const size = fitWithinMaximum(image.naturalWidth, image.naturalHeight);
       setWidth(size.width); setHeight(size.height); setKeepAspect(true); setRotation(0); setFlipHorizontal(false); setFlipVertical(false);
       setMode('keep'); setSourceColor(estimated ? toHex(estimated) : '#438edb'); setTargetColor('#ffffff'); setTolerance(40); setFeather(12); setOutput(null);
@@ -147,7 +149,22 @@ export function ImageToolbox({ tool, onBack }: { tool: ToolDefinition; onBack():
   }
 
   return <section className={`${styles.imageToolbox} ${source ? styles.loaded : ''}`}>
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={[{
+        label: '引用转换参数', disabled: !source || loading,
+        getText: () => {
+          if (!source) throw new Error('请先选择一张图片。');
+          const background = { keep: '保留原背景', fill: '填充透明区域', replace: '替换纯色背景' }[mode];
+          return [
+            `原图：${source.inputFormat}，${source.width} × ${source.height} px，${formatBytes(source.sizeBytes)}`,
+            `输出：${format.toUpperCase()}${format === 'jpeg' || format === 'webp' ? `，质量 ${quality}%` : ''}`,
+            `缩放：${width} × ${height} px，${keepAspect ? '锁定比例' : '不锁定比例'}，旋转 ${rotation}°${flipHorizontal ? '，水平翻转' : ''}${flipVertical ? '，垂直翻转' : ''}`,
+            `背景处理：${background}${mode === 'replace' ? `，容差 ${tolerance}，羽化 ${feather}` : ''}`,
+            currentOutput ? `转换预览：${currentOutput.width} × ${currentOutput.height} px，约 ${formatBytes(currentOutput.sizeBytes)}` : '',
+          ].filter(Boolean).join('\n');
+        },
+      }]} />
+    </ToolWorkspaceHeader>
     <input ref={fileInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" onChange={(event) => { void selectFile(event.target.files?.[0]); event.target.value = ''; }} />
     {!source ? <div className={`${styles.dropZone} ${dragging ? styles.dropActive : ''}`}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragging(false)}

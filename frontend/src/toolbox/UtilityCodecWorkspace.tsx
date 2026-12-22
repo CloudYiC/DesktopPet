@@ -3,6 +3,7 @@ import { executeTool } from '../bridge/hostBridge';
 import type { ToolExecuteRequest } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { ToolAsk } from '../assistant/ToolAsk';
 import { CODEC_INPUT_LIMIT, codecModes, codecSample, formatHexOutput, textMetrics } from './utilityCodecModel';
 import styles from './UtilityCodecWorkspace.module.scss';
 
@@ -116,15 +117,28 @@ export function UtilityCodecWorkspace({ tool, onBack }: { tool: ToolDefinition; 
   }
   function changeInput(text: string) { editRevision.current += 1; setInput(text); }
   function clear() { changeInput(''); setSnapshot(null); setFailure(null); setExpectedHash(''); setFeedback(''); inputArea.current?.focus(); }
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!event.repeat) void run(); }
-    };
-    window.addEventListener('keydown', listener); return () => window.removeEventListener('keydown', listener);
-  });
+  const algorithm = operation === 'sha256' ? 'SHA-256' : 'MD5';
+  const resultUnavailable = busy || !!error || !current?.output;
+  function selectedInput() {
+    const area = inputArea.current;
+    if (!area || area.selectionStart === area.selectionEnd) throw new Error('请先在输入区域选中要引用的文本。');
+    return area.value.slice(area.selectionStart, area.selectionEnd);
+  }
 
-  return <section className={styles.workspace} data-testid="codec-workspace">
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+  return <section className={styles.workspace} data-testid="codec-workspace" onKeyDown={(event) => {
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!event.repeat) void run(); }
+  }}>
+    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <ToolAsk sources={isHash ? [
+        { label: '引用算法', getText: () => algorithm },
+        { label: '引用摘要', disabled: resultUnavailable, getText: () => current ? `${algorithm}: ${current.output}` : '' },
+      ] : [
+        { label: '引用输入选区', disabled: !input, getText: selectedInput },
+        { label: '引用输入', disabled: !input, getText: () => input },
+        { label: '引用结果', disabled: resultUnavailable, getText: () => current?.output ?? '' },
+      ]} />
+    </ToolWorkspaceHeader>
     <div className={styles.toolbar}>
       <div className={styles.modes} role="tablist" aria-label="处理模式">{modes.map((mode) => <button key={mode.id} type="button" role="tab" aria-selected={operation === mode.id} onClick={() => chooseMode(mode.id)}>{mode.label}</button>)}</div>
       <div className={styles.options}>
@@ -145,7 +159,7 @@ export function UtilityCodecWorkspace({ tool, onBack }: { tool: ToolDefinition; 
         <header><div><h3>{isHash ? '摘要校验' : isJson ? '处理结果' : decoding ? '解码结果' : '编码结果'}</h3><span className={current && !error && !busy ? styles.ready : ''}>{busy ? '处理中' : error ? '失败' : current ? '已完成' : snapshot ? '待更新' : '待处理'}</span></div><button type="button" disabled={!current || busy || !!error} onClick={() => void copy()}>复制结果</button></header>
         {error || tooLarge ? <div className={styles.outputMessage}><p role="alert" data-testid="result-error">{tooLarge ? '输入超过 1 MiB，请缩小后重试；原内容已保留。' : error}</p><span>输入内容保持不变，修改后可重新执行。</span></div>
           : isHash ? <div className={styles.digestContent}>
-            <div className={styles.digestHeading}><strong>{operation === 'sha256' ? 'SHA-256' : 'MD5'}</strong><span>{operation === 'sha256' ? '256 bit' : '128 bit'}</span></div>
+            <div className={styles.digestHeading}><strong>{algorithm}</strong><span>{operation === 'sha256' ? '256 bit' : '128 bit'}</span></div>
             <pre data-testid="codec-output" aria-label="哈希结果">{current?.output ?? (busy ? '正在计算…' : '执行计算后显示摘要')}</pre>
             <div className={styles.digestFacts}><span>UTF-8 输入<strong>{current ? `${current.inputBytes.toLocaleString()} B` : '—'}</strong></span><span>十六进制长度<strong>{current ? `${current.output.length} 位` : '—'}</strong></span></div>
             <label className={styles.compareHash}>核对摘要<input aria-label="期望哈希值" value={expectedHash} onChange={(event) => setExpectedHash(event.target.value)} placeholder="粘贴期望哈希值（可选）" spellCheck={false} /></label>
