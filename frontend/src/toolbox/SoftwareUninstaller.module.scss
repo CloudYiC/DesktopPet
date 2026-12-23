@@ -18,7 +18,7 @@ $line: #dfe6ed;
 .topbar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
 .topbar > header { flex: 1; margin: 0; min-width: 0; }
 .topbar > button { flex-shrink: 0; border: 0; background: transparent; }
-.contentGrid { display: grid; min-width: 0; min-height: 0; flex: 1; grid-template-columns: 236px minmax(0, 1fr); gap: 10px; }
+.contentGrid { position: relative; display: grid; min-width: 0; min-height: 0; flex: 1; grid-template-columns: var(--pane-width, 236px) minmax(0, 1fr); gap: 10px; }
 .inventory, .detail { min-width: 0; min-height: 0; border: 1px solid $line; border-radius: 12px; background: $paper; box-shadow: 0 3px 12px #24354a05; }
 .inventory { display: flex; padding: 12px; flex-direction: column; background: linear-gradient(180deg, #f8fafb, #fffefa 190px); }
 .inventory > header { display: grid; flex-shrink: 0; gap: 10px; margin-bottom: 10px; }
@@ -113,7 +113,7 @@ $line: #dfe6ed;
 .uninstallIdentity > i { display: grid; flex-shrink: 0; width: 40px; height: 40px; place-items: center; color: $deep; background: #deefeb; border-radius: 9px; font-style: normal; font-weight: 700; }
 .uninstallIdentity > div { min-width: 0; }.uninstallIdentity strong, .uninstallIdentity span { display: block; overflow-wrap: anywhere; }.uninstallIdentity strong { color: $ink; }.uninstallIdentity span { margin-top: 4px; color: $muted; font-size: .8125rem; }
 @media (max-width: 1150px) {
-  .contentGrid { grid-template-columns: 210px minmax(0, 1fr); gap: 8px; }.inventory { padding: 10px; }.detail { padding: 10px 12px 0; }
+  .contentGrid { grid-template-columns: var(--pane-width, 210px) minmax(0, 1fr); gap: 8px; }.inventory { padding: 10px; }.detail { padding: 10px 12px 0; }
   .softwareSummary { gap: 9px; }.softwareSummary > i { width: 40px; height: 40px; }.softwareSummary h3 { font-size: 1.125rem; }.summaryActions { gap: 6px; }.summaryActions button { padding: 5px 8px; font-size: .8125rem; }
   .tableHeader, .residualRow, .focusedRow { grid-template-columns: 21px minmax(0, 1fr) 108px 66px; column-gap: 6px; padding: 0 7px; }.rowDetails > svg { width: 21px; height: 21px; }.rowDetails { gap: 5px !important; }
 }
@@ -121,7 +121,7 @@ $line: #dfe6ed;
   .workspace { height: auto; min-height: calc(100dvh - 28px); }.contentGrid { min-height: 700px; flex: 0 0 auto; }.residualTable { min-height: 265px; }.inventory { max-height: 800px; }.detail { min-height: 700px; }
 }
 @mixin compactInventory {
-  .contentGrid { grid-template-columns: 180px minmax(0, 1fr); }.softwareSummary { flex-wrap: wrap; }.summaryActions { width: 100%; justify-content: flex-end; margin: 3px 0; }.installPath { gap: 6px; }
+  .contentGrid { grid-template-columns: var(--pane-width, 180px) minmax(0, 1fr); }.softwareSummary { flex-wrap: wrap; }.summaryActions { width: 100%; justify-content: flex-end; margin: 3px 0; }.installPath { gap: 6px; }
   .tableHeader, .residualRow, .focusedRow { grid-template-columns: 20px minmax(0, 1fr) 70px; }.tableHeader > span:nth-child(3), .residualRow > span:nth-child(3), .focusedRow > span:nth-child(3) { display: none; }
   .filters { gap: 5px; padding: 6px 0; }.filters > button { padding: 4px 7px; }.pathDetail header { flex-wrap: wrap; }.pathDetail header > div { gap: 10px; }.cleanupBar { flex-wrap: wrap; padding: 8px 0; gap: 7px 10px; }
   .detailFeedback { order: 1; flex-basis: 100%; }

@@ -59,10 +59,11 @@
 }
 
 .editors {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: var(--pane-width, minmax(0, 1fr)) minmax(0, 1fr);
   gap: 12px;
-  padding: 0 14px;
+  margin: 0 14px;
   label { min-width: 0; }
   label > span { display: flex; justify-content: space-between; gap: 8px; padding: 0 0 7px; }
   strong { display: flex; align-items: center; gap: 7px; font-weight: 600; }
@@ -109,7 +110,8 @@
 .navigation { display: flex; align-items: center; gap: 8px; }
 .navigation output { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
 .navigation button { width: 28px; height: 28px; color: var(--theme-primary-deep); border: 1px solid color-mix(in srgb, var(--theme-muted) 25%, transparent); background: var(--theme-paper); border-radius: 5px; }
-.columnHeads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; scrollbar-gutter: stable; background: palette.$blue-soft; border-block: 1px solid palette.$line; }
+.columnHeads, .diffRow { display: grid; grid-template-columns: var(--diff-share, 50%) minmax(0, 1fr); }
+.columnHeads { overflow: hidden; scrollbar-gutter: stable; background: palette.$blue-soft; border-block: 1px solid palette.$line; }
 .columnHeads > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 9px 14px; font-weight: 600; }
 .columnHeads > div + div { border-left: 1px solid color-mix(in srgb, var(--theme-muted) 20%, transparent); }
 .columnHeads small { margin-left: auto; color: var(--theme-muted); font-size: 0.75rem; font-weight: 400; }
@@ -117,7 +119,7 @@
 /* A single bounded viewport scrolls both sides together. Grid rows share their
    height, including wrapped long lines, so insertions never desynchronize them. */
 .diffScroll { position: relative; flex: 1; min-height: 140px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.diffRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--theme-muted) 9%, transparent); }
+.diffRow { min-height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--theme-muted) 9%, transparent); }
 .diffCell { display: grid; min-width: 0; grid-template-columns: 38px 20px minmax(0, 1fr); align-items: stretch; border-left: 3px solid transparent; }
 .diffCell + .diffCell { border-left: 1px solid color-mix(in srgb, var(--theme-muted) 20%, transparent); }
 .lineNumber, .sign { padding-top: 7px; font-family: Consolas, monospace; font-size: 0.75rem; text-align: center; user-select: none; }
@@ -148,5 +150,12 @@
 
 @media (max-width: 620px) {
   .editors { grid-template-columns: minmax(0, 1fr); }
+  .editors > [role='separator'] { display: none; }
   .inputToolbar { align-items: flex-start; }
+}
+
+@container ask-tool (max-width: 462px) {
+  .editors { grid-template-columns: minmax(0, 1fr); }
+  .editors > [role='separator'] { display: none; }
+  .columnHeads small { display: none; }
 }

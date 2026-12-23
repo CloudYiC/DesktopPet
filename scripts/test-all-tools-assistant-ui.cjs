@@ -37,7 +37,7 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
         assert.ok(choices.length,name);
         const size = await dock.evaluate(el => {
           const work = el.firstElementChild.firstElementChild;
-          const panel = work.nextElementSibling;
+          const panel = el.firstElementChild.lastElementChild;
           const main = el.closest('main');
           return [work.clientWidth,work.scrollWidth,panel.clientWidth,panel.scrollWidth,main.clientWidth,main.scrollWidth];
         });

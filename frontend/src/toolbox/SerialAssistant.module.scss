@@ -38,13 +38,18 @@
 // record beside chat, and wide windows also retain all serial controls.
 @container serial (min-width: 748px) {
   .workspace[data-chat='true'][data-expanded='false'] {
-    .split { grid-template-columns: minmax(0, 1fr) clamp(370px, 42cqw, 420px); }
+    .split { grid-template-columns: minmax(0, 1fr) var(--ask-width, clamp(370px, 42cqw, 420px)); }
     .records { display: flex; height: auto; }
   }
 }
 @container serial (min-width: 1200px) {
   .workspace[data-chat='true'][data-expanded='false'] {
-    .split { grid-template-columns: clamp(304px, 24cqw, 364px) minmax(0, 1fr) clamp(380px, 29cqw, 460px); }
+    .split {
+      // Bound both preferences before measurement, including on restore from full-screen.
+      --chat-track: min(var(--ask-width, clamp(380px, 29cqw, 460px)), 100% - 666px);
+      grid-template-columns: min(var(--pane-width, clamp(304px, 24cqw, 364px)), 100% - var(--chat-track) - 366px)
+        minmax(0, 1fr) var(--chat-track);
+    }
     .controls { display: flex; }
   }
 }

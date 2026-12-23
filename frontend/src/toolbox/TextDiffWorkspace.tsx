@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAsk } from '../assistant/ToolAsk';
 import { compareTexts, type DiffLine, type DiffResult } from './textDiffModel';
@@ -85,7 +86,7 @@ export function TextDiffWorkspace({ onBack }: { onBack(): void }) {
   }
 
   return (
-    <section className={styles.workspace} onKeyDown={(event) => {
+    <section className={styles.workspace} data-diff-workspace onKeyDown={(event) => {
       if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); compare(); }
     }}>
@@ -113,6 +114,7 @@ export function TextDiffWorkspace({ onBack }: { onBack(): void }) {
             <span><strong><i className={styles.beforeDot} />原始文本</strong><small>{lineCount(left).toLocaleString()} 行</small></span>
             <textarea aria-label="原始文本" wrap="off" value={left} onChange={(event) => { setLeft(event.target.value); setFeedback(''); }} placeholder="粘贴原始文本…" spellCheck={false} />
           </label>
+          <PaneDivider name="diff" label="调整文本对比宽度" minLeft={210} minRight={210} />
           <label>
             <span><strong><i className={styles.afterDot} />修改后文本</strong><small>{lineCount(right).toLocaleString()} 行</small></span>
             <textarea aria-label="修改后文本" wrap="off" value={right} onChange={(event) => { setRight(event.target.value); setFeedback(''); }} placeholder="粘贴修改后文本…" spellCheck={false} />

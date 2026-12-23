@@ -10,6 +10,7 @@ import {
 import styles from './PacketWorkbench.module.scss';
 import { SelectionValues, numericType } from './SelectionValues';
 import { ToolWorkspaceHeader } from '../tool-workspace/ToolWorkspaceHeader';
+import { AskDivider, PaneDivider } from '../tool-workspace/PaneDivider';
 import { ActionToast, useActionToast } from '../tool-workspace/ActionToast';
 
 export interface PacketSnapshot {
@@ -482,6 +483,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
           {unknownLayers.length > 0 && <p className={styles.unknownNote}>ⓘ 未知载荷需按协议文档定义</p>}
         </aside>
 
+        <PaneDivider name="packet" label="调整协议分层宽度" minLeft={190} minRight={490} />
         <div className={styles.resultPanels} data-testid="packet-result-panels">
           <section className={styles.bytePanel} data-testid="packet-byte-panel">
             <header className={styles.byteToolbar}>
@@ -612,6 +614,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
       </div>
       <ActionToast toast={toast} onDismiss={dismiss} />
       </div>
+      {docked && !companion?.expanded && <AskDivider minLeft={400} />}
       {companion?.panel}
       </div>
     </section>

@@ -6,6 +6,7 @@ import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspac
 import { ToolAsk } from '../assistant/ToolAsk';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { ToolDefinition } from './catalog';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './ModbusDebugger.module.scss';
 
 const initial: ModbusSnapshot = { state: 'stopped', transport: 'tcp', pending: false, error: '', result: null };
@@ -179,6 +180,7 @@ export function ModbusDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
       {write && <label className={styles.writeValues}>写入值（空格或逗号分隔；线圈 0 / 1，寄存器 0–65535）<textarea aria-label="Modbus 写入值" value={writeValues} disabled={locked} onChange={(e) => { setWriteValues(e.target.value); edit(); }} /></label>}
     </section>
     </div>
+    <PaneDivider name="modbus" label="调整Modbus 参数宽度" minLeft={300} minRight={298} />
     <div className={styles.results} data-testid="modbus-results">
     <section className={styles.dataPanel}><header><h3>{bits ? '线圈 / 离散量数据' : '寄存器数据'}</h3><span className={snapshot.pending ? styles.refreshing : styles.resultCount}>{snapshot.pending ? result ? '刷新中 · 保留上次结果' : '等待响应…' : auto ? '轮询中' : result ? `${result.values.length} 项` : '尚无数据'}</span><select aria-label="寄存器数据显示" value={signed ? 'signed' : 'unsigned'} disabled={bits} onChange={(e) => setSigned(e.target.value === 'signed')}><option value="unsigned">无符号 16 位</option><option value="signed">有符号 16 位</option></select><button disabled={!rows.length} onClick={() => result && void copy(['协议地址\t参考编号\tHEX\t' + (bits ? '状态' : '十进制'), ...rows.map(({ value, address: rowAddress }) => `${rowAddress}\t${modbusReference(result.functionCode, rowAddress)}\t${hex(value)}\t${displayValue(value)}`)].join('\n'))}>复制当前结果</button></header>
       <div className={styles.dataTools}><input aria-label="筛选 Modbus 数据" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索地址、参考编号、HEX 或数值…" /><label><input aria-label="只看变化数据" type="checkbox" checked={changesOnly} disabled={!result} onChange={(event) => setChangesOnly(event.target.checked)} />只看变化 <b>{changedCount}</b></label></div>

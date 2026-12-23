@@ -17,6 +17,7 @@ import {
   type MqttStartOptions,
 } from '../bridge/mqttBridge';
 import type { ToolDefinition } from './catalog';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './MqttDebugger.module.scss';
 
 const MAX_EVENTS = 2_000;
@@ -427,6 +428,7 @@ export function MqttDebugger({ tool, onBack }: { tool: ToolDefinition; onBack():
         </section>
       </aside>
 
+      <PaneDivider name="mqtt" label="调整MQTT 操作区宽度" minLeft={275} minRight={296} />
       <section className={styles.messages} aria-label="MQTT 消息" data-testid="mqtt-messages">
         <header className={styles.messageHeader}><h3>消息记录 <span>{visibleMessages.length}{visibleMessages.length !== events.length ? ` / ${events.length}` : ''}</span></h3><div className={styles.counters}><span className={styles.rx}>RX {snapshot?.rxMessages ?? 0}<small>{snapshot?.rxBytes ?? 0} B</small></span><span className={styles.tx}>TX {snapshot?.txMessages ?? 0}<small>{snapshot?.txBytes ?? 0} B</small></span></div><button disabled={!events.length} onClick={() => { clearMessages(); notify('消息记录已清空，收发统计继续累计。'); }}>清空</button></header>
         <div className={styles.filters}>

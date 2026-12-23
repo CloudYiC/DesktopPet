@@ -6,6 +6,7 @@ import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import type { BackgroundOptions } from './imageBackground';
 import { encodeOutput, estimateBackground, makeCanvas, toHex, toRgb } from './imageRendering';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './ImageToolbox.module.scss';
 
 interface SourceImage {
@@ -197,6 +198,7 @@ export function ImageToolbox({ tool, onBack }: { tool: ToolDefinition; onBack():
           {(format === 'jpeg' || format === 'webp') && <section><h3>压缩质量 <em>{quality}%</em></h3><input aria-label="压缩质量" className={styles.qualityRange} type="range" min="20" max="100" value={quality} onChange={(event) => setQuality(Number(event.target.value))} /></section>}
           <button type="button" className={styles.resetButton} onClick={reset}>恢复原始设置</button>
         </fieldset></aside>
+        <PaneDivider name="image" label="调整图片设置宽度" minLeft={215} minRight={310} />
         <section className={styles.previewPane} aria-label="图片预览" data-testid="image-preview">
           <div className={styles.previewHeading}><h2>转换预览</h2><div><button type="button" aria-pressed={compareView} onClick={() => setCompareView(true)}>并排对照</button><button type="button" aria-pressed={!compareView} onClick={() => { setCompareView(false); setPicking(false); }}>只看结果</button></div></div>
           <p className={styles.outputMeta}>{currentOutput ? `${currentOutput.width} × ${currentOutput.height} px · ${format === 'jpeg' ? 'JPG' : format.toUpperCase()} · 约 ${formatBytes(currentOutput.sizeBytes)}` : renderError ? '预览生成失败' : '正在生成预览…'}</p>

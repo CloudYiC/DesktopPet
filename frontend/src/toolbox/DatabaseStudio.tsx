@@ -7,6 +7,7 @@ import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspac
 import { ToolAsk } from '../assistant/ToolAsk';
 import { DatabaseSqlEditor } from './DatabaseSqlEditor';
 import { quoteIdentifier, resultToTsv } from './databaseWorkbenchModel';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './DatabaseStudio.module.scss';
 
 const INITIAL_SQL = "SELECT name, type, tbl_name\nFROM sqlite_master\nWHERE type IN ('table', 'view', 'index', 'trigger')\nORDER BY type, name;";
@@ -238,6 +239,7 @@ export function DatabaseStudio({ tool, onBack }: { tool: ToolDefinition; onBack(
           </div>
         </>}
       </aside>
+      {schemaOpen && <PaneDivider name="database" label="调整数据库对象栏宽度" minLeft={180} minRight={386} />}
       <div className={styles.queryPane}>
         <header className={styles.workspaceTabs}>
           <div role="tablist" aria-label="数据库工作区">{TABS.map((item) => <button key={item.id} role="tab" id={`db-tab-${item.id}`} aria-selected={tab === item.id} aria-controls="db-active-panel" onClick={() => setTab(item.id)}>{item.label}</button>)}</div>

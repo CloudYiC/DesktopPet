@@ -20,7 +20,7 @@ $line: palette.$line;
   font-size: .8125rem;
 }
 .workspace > header { flex-shrink: 0; }
-.split { display: grid; min-width: 0; min-height: 0; flex: 1; grid-template-columns: clamp(304px, 28vw, 364px) minmax(0, 1fr); gap: 12px; }
+.split { position: relative; display: grid; min-width: 0; min-height: 0; flex: 1; grid-template-columns: var(--pane-width, clamp(304px, 28vw, 364px)) minmax(0, 1fr); gap: 12px; }
 .controls { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 12px; overflow: auto; overscroll-behavior: contain; }
 .workspace button, .workspace select, .workspace input[type='number'] { min-height: 34px; padding: 5px 9px; border: 1px solid $line; border-radius: 6px; background: $paper; color: $ink; font: inherit; }
 .workspace button { color: $deep; cursor: pointer; white-space: nowrap; }
@@ -95,7 +95,7 @@ $line: palette.$line;
 .log { scrollbar-color: palette.$console-muted palette.$console; }
 
 @media (max-width: 1100px) {
-  .split { grid-template-columns: 304px minmax(0, 1fr); }
+  .split { grid-template-columns: var(--pane-width, 304px) minmax(0, 1fr); }
   .logTools { gap: 6px; }
   .logTools button { padding: 3px 7px; }
   .logRow { gap: 8px; }

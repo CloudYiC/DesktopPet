@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { AskDivider } from '../../../shared/tool-workspace/PaneDivider';
 import type { ToolDefinition } from '../toolbox/catalog';
 import { AskYiyiPanel } from './AskYiyiPanel';
 import type { AskSource } from './askProfiles';
@@ -14,6 +15,8 @@ interface Dock {
   setLayout(value: Layout): void;
 }
 const AskDock = createContext<Dock | null>(null);
+// Simple tools need less room beside chat than a connection form plus a live log.
+const compactTools = new Set(['json-format', 'regex', 'diff', 'base64', 'hex', 'hash', 'url-encode']);
 
 // The workspace stays mounted while reading the chat, including during live subscriptions.
 export function AskWorkspace({ tool, children }: { tool: ToolDefinition; children: ReactNode }) {
@@ -24,6 +27,7 @@ export function AskWorkspace({ tool, children }: { tool: ToolDefinition; childre
     <div className={styles.shell} data-ask-layout={layout} data-tool={tool.id}>
       <div className={styles.layout}>
         <div className={styles.workspace}>{children}</div>
+        {layout === 'split' && <AskDivider minLeft={tool.id === 'uuid' ? 460 : compactTools.has(tool.id) ? 510 : 600} />}
         <div id={panelId} className={styles.panel} ref={setTarget} hidden={layout === 'closed'} />
       </div>
     </div>

@@ -183,10 +183,17 @@ const { chromium } = require('playwright');
       await tab('SQL 查询').click();
     }
     const expandedWidth = (await editorPane.boundingBox()).width;
+    const schemaWidth = page.getByRole('separator', { name: '调整数据库对象栏宽度' });
+    await schemaWidth.press('ArrowRight');
+    assert.ok(Math.abs((await editorPane.boundingBox()).width - expandedWidth + 16) < 2);
     await button('收起数据库结构').click();
+    assert.equal(await schemaWidth.count(), 0);
     assert.ok((await editorPane.boundingBox()).width > expandedWidth + 70, 'Collapsing the schema gives space to query details');
     assert.equal(await schemaScroll.count(), 0);
     await button('展开数据库结构').click();
+    assert.ok(Math.abs((await editorPane.boundingBox()).width - expandedWidth + 16) < 2);
+    await schemaWidth.dblclick();
+    assert.ok(Math.abs((await editorPane.boundingBox()).width - expandedWidth) < 2);
     await schemaScroll.evaluate((element) => { element.scrollTop = 0; });
 
     // Searching includes field names and does not mutate the database.

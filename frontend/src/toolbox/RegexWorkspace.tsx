@@ -3,6 +3,7 @@ import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspac
 import { ToolAsk } from '../assistant/ToolAsk';
 import { validateRegexInput, type RegexInput, type RegexResult } from './regexModel';
 import type { RegexWorkerReply } from './regex.worker';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './RegexWorkspace.module.scss';
 
 const SAMPLE: RegexInput = { pattern: '(?<name>云依|依依)', flags: 'g', text: '云依助手，让工作更轻松。\n今天也和依依一起加油！\n云依工具箱 · 全部在本地处理' };
@@ -11,7 +12,8 @@ const keyFor = (input: RegexInput) => JSON.stringify(input);
 
 /** Isolated workers can be terminated even while a pathological expression is backtracking. */
 export function RegexWorkspace({ onBack }: { onBack(): void }) {
-  const [input, setInput] = useState<RegexInput>(SAMPLE);
+  const [input, setInput] = useState<RegexInput>({ pattern: '', flags: 'g', text: '' });
+  const [sampleText, setSampleText] = useState(false);
   const [snapshot, setSnapshot] = useState<{ key: string; input: RegexInput; result: RegexResult } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
   latestKey.current = currentKey;
   const dirty = !!snapshot && snapshot.key !== currentKey;
   const current = snapshot && !dirty ? snapshot.result : null;
-  const selectedMatch = current?.matches[selected];
+  const selectedMatch = sampleText ? undefined : current?.matches[selected];
 
   function cancelWorker() {
     sequence.current += 1;
@@ -38,8 +40,10 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
   }
   useEffect(() => () => cancelWorker(), []);
 
-  function change(next: RegexInput) {
+  function change(next: RegexInput, loadSample = false) {
     cancelWorker();
+    // Changing only the pattern or flags must not turn demo text into user input.
+    if (loadSample || next.text !== input.text) setSampleText(loadSample);
     setBusy(false); setInput(next); setError(''); setFeedback(''); setView('edit'); setSelected(-1);
   }
 
@@ -111,7 +115,7 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
     <ToolWorkspaceHeader title="正则表达式" onBack={onBack}>
       <ToolAsk sources={[
         { label: '引用表达式', disabled: !input.pattern, getText: () => `/${input.pattern}/${input.flags}` },
-        { label: '引用测试文本', disabled: !input.text, getText: () => input.text },
+        { label: '引用原始文本', disabled: sampleText || !input.text, getText: () => input.text },
         { label: '引用当前匹配', disabled: !selectedMatch || busy || !!error, getText: () => selectedMatch
           ? `匹配 ${selected + 1} [${selectedMatch.start}, ${selectedMatch.end})：${selectedMatch.text || '（空匹配）'}` : '' },
       ]} />
@@ -126,11 +130,12 @@ export function RegexWorkspace({ onBack }: { onBack(): void }) {
     </section>
     <div className={styles.columns}>
       <section className={styles.editorPanel} aria-label="原始文本区域">
-        <div className={styles.panelHeader}><h3>原始文本</h3><div className={styles.actions}><button type="button" onClick={() => change({ ...SAMPLE })}>载入示例</button><button type="button" onClick={() => change({ ...input, text: '' })}>清空文本</button></div></div>
+        <div className={styles.panelHeader}><h3>原始文本</h3><div className={styles.actions}><button type="button" onClick={() => change(SAMPLE, true)}>载入示例</button><button type="button" onClick={() => change({ ...input, text: '' })}>清空文本</button></div></div>
         <div className={styles.subbar}><div className={styles.tabs}><button type="button" aria-pressed={view === 'edit'} onClick={() => setView('edit')}>编辑文本</button><button type="button" disabled={!current || busy} aria-pressed={view === 'highlight'} onClick={() => setView('highlight')}>高亮预览</button></div><span>{input.text.length.toLocaleString()} 字符</span></div>
-        {view === 'edit' ? <textarea aria-label="待匹配文本" wrap="off" spellCheck={false} value={input.text} onChange={(event) => change({ ...input, text: event.target.value })} placeholder="粘贴要测试的文本…" /> : <pre ref={preview} tabIndex={0} aria-label="文本匹配高亮" className={styles.highlight}>{highlighted()}</pre>}
-        <div className={styles.panelFooter}>位置从 0 开始，按 UTF-16 字符计数；结束位置不包含在匹配内。</div>
+        {view === 'edit' ? <textarea aria-label="待匹配文本" wrap="off" spellCheck={false} value={input.text} onChange={(event) => change({ ...input, text: event.target.value })} placeholder="粘贴需要匹配的原始文本…" /> : <pre ref={preview} tabIndex={0} aria-label="文本匹配高亮" className={styles.highlight}>{highlighted()}</pre>}
+        <div className={styles.panelFooter}>{sampleText ? '当前为示例。输入自己的文本后，可引用原文和匹配结果。' : '位置从 0 开始，按 UTF-16 字符计数；结束位置不包含在匹配内。'}</div>
       </section>
+      <PaneDivider name="regex" label="调整原始文本宽度" minLeft={230} minRight={240} />
       <section className={styles.resultPanel} aria-label="匹配结果区域">
         <div className={styles.panelHeader}><h3>匹配结果{current && <span className={styles.count}>{current.matches.length}</span>}</h3><button type="button" className={styles.copy} disabled={!current?.matches.length || busy} onClick={copyMatches}>复制匹配</button></div>
         <div className={styles.results} data-testid="regex-results">

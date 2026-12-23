@@ -14,6 +14,7 @@ import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspac
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ToolAsk } from '../assistant/ToolAsk';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './SoftwareUninstaller.module.scss';
 
 type Category = 'all' | 'shortcut' | 'program' | 'personal';
@@ -257,6 +258,7 @@ export function SoftwareUninstaller({ tool, onBack }: { tool: ToolDefinition; on
           {!visibleEntries.length && <p>{busy === 'list' ? '正在读取软件…' : '没有匹配的软件。'}</p>}
         </div>
       </aside>
+      <PaneDivider name="software" label="调整软件列表宽度" minLeft={180} minRight={400} />
       <section className={styles.detail} aria-label="软件详情">
         {!selected && <div className={styles.empty}>请选择软件。</div>}
         {selected && <>

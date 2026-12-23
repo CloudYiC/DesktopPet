@@ -5,6 +5,7 @@ import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAsk } from '../assistant/ToolAsk';
 import { CODEC_INPUT_LIMIT, codecModes, codecSample, formatHexOutput, textMetrics } from './utilityCodecModel';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './UtilityCodecWorkspace.module.scss';
 
 interface OutputSnapshot { key: string; output: string; elapsed: number; inputBytes: number }
@@ -155,6 +156,7 @@ export function UtilityCodecWorkspace({ tool, onBack }: { tool: ToolDefinition; 
         <textarea ref={inputArea} aria-label="输入文本" data-testid="codec-input" value={input} onChange={(event) => changeInput(event.target.value)} wrap={wrap ? 'soft' : 'off'} spellCheck={false} placeholder="在这里输入或粘贴内容…" />
         <footer><span data-testid="codec-input-stats">{metrics.characters.toLocaleString()} 字符 · {metrics.lines.toLocaleString()} 行 · {metrics.bytes.toLocaleString()} B</span><label><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.target.checked)} />自动换行</label></footer>
       </section>
+      <PaneDivider name={tool.id} label="调整输入区宽度" minLeft={230} minRight={240} />
       <section className={`${styles.outputPane} ${isHash ? styles.hashPane : ''}`} aria-label="输出区域">
         <header><div><h3>{isHash ? '摘要校验' : isJson ? '处理结果' : decoding ? '解码结果' : '编码结果'}</h3><span className={current && !error && !busy ? styles.ready : ''}>{busy ? '处理中' : error ? '失败' : current ? '已完成' : snapshot ? '待更新' : '待处理'}</span></div><button type="button" disabled={!current || busy || !!error} onClick={() => void copy()}>复制结果</button></header>
         {error || tooLarge ? <div className={styles.outputMessage}><p role="alert" data-testid="result-error">{tooLarge ? '输入超过 1 MiB，请缩小后重试；原内容已保留。' : error}</p><span>输入内容保持不变，修改后可重新执行。</span></div>

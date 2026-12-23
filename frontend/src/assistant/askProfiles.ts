@@ -19,7 +19,7 @@ const profiles: Record<string, ReturnType<typeof profile>> = {
     ],
   },
   'json-format': profile('选中一段 JSON，检查格式或梳理字段。', '定位 JSON 语法错误', '整理字段和类型'),
-  regex: profile('把表达式和测试样本一起引用，更容易定位误匹配。', '逐段解释表达式', '为什么没有匹配？'),
+  regex: profile('粘贴原始文本后，可引用全文或选中的匹配结果。', '逐段解释表达式', '为什么没有匹配？'),
   diff: profile('引用一处差异，或对照修改前后的文本。', '总结关键变化', '检查遗漏和不一致'),
   base64: profile('对照输入和结果，检查编码与补位。', '检查 Base64 格式', '解释解码后的乱码'),
   hex: profile('引用字节，附上字段定义，检查字节序和编码。', '按字节分组解释', '对比大小端数值'),

@@ -7,6 +7,7 @@ import { enumerateSerial, pollSerial, sendSerial, serialPayload, startSerial, st
 import { AskYiyiPanel, type SerialQuote, type SerialCommand } from '../assistant/AskYiyiPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { serialSelection } from './serialSelection';
+import { AskDivider, PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './SerialDebugger.module.scss';
 import ai from './SerialAssistant.module.scss';
 
@@ -267,6 +268,7 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
       {(sendError || encoded.error || (!aiDraft && !intervalValid)) && <p className={styles.error} role="alert" data-testid="serial-send-feedback">{encoded.error || (!aiDraft && !intervalValid ? '循环间隔须为 50–3600000 毫秒。' : '') || sendError}</p>}
     </section>
     </div>
+    <PaneDivider name="serial" label="调整串口设置宽度" minLeft={300} minRight={342} />
     <section className={`${styles.logPanel} ${ai.records}`} data-testid="serial-log-panel">
       <header>
         <h3>收发记录</h3>
@@ -300,6 +302,7 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
         <LogRows events={displayed} mode={receiveMode} showTime={showTime} />
       </div>
     </section>
+    {chatOpen && !expanded && <AskDivider minLeft={342} />}
     <div className={ai.panel} id="serial-chat" hidden={!chatOpen}>
       <ChatPanel open={chatOpen} expanded={expanded} onClose={closeChat} onToggleExpand={toggleExpanded} quote={quote} onUseCommand={stageCommand} />
     </div>

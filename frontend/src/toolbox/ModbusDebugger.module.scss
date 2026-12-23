@@ -19,7 +19,7 @@ $line: palette.$line;
 .workspace h3 { margin: 0; font-size: .9375rem; }
 
 // Keep parameters alongside the result; each column owns its overflow.
-.workbench { display: grid; grid-template-columns: clamp(300px, 29%, 340px) minmax(0, 1fr); gap: 12px; min-width: 0; min-height: min-content; flex: 1; }
+.workbench { position: relative; display: grid; grid-template-columns: var(--pane-width, clamp(300px, 29%, 340px)) minmax(0, 1fr); gap: 12px; min-width: 0; min-height: min-content; flex: 1; }
 .controls { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; overflow: auto; scrollbar-gutter: stable; contain: size; }
 .results { display: flex; flex-direction: column; gap: 10px; min-height: min-content; min-width: 0; }
 .connection, .requestPanel, .dataPanel, .logPanel { min-width: 0; padding: 12px; background: $paper; border: 1px solid $line; border-radius: 11px; }
@@ -126,7 +126,7 @@ $line: palette.$line;
 .log { scrollbar-color: palette.$console-muted palette.$console; }
 
 @mixin compactRegisters {
-  .workbench { grid-template-columns: 310px minmax(0, 1fr); gap: 10px; }
+  .workbench { grid-template-columns: var(--pane-width, 310px) minmax(0, 1fr); gap: 10px; }
   .tableScroll th, .tableScroll td { padding: 7px 5px; }
   .tableScroll th:last-child { width: 94px; }
   .dataPanel header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }

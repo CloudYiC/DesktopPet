@@ -282,11 +282,38 @@ function syntheticTool(request) {
     const flags = page.getByRole('textbox', { name: '匹配标志', exact: true });
     const text = page.getByRole('textbox', { name: '待匹配文本', exact: true });
     const match = page.getByTestId('regex-match');
+    assert.equal(await pattern.inputValue(), '');
+    assert.equal(await text.inputValue(), '');
+    await button('问依依').click();
+    const original = button('引用原始文本');
+    const selectedMatch = button('引用当前匹配');
+    const references = page.locator('section[aria-label="问依依对话"] details pre');
+    assert.ok(await original.isDisabled());
+    await button('载入示例').click();
+    await pattern.fill('云依');
+    await button('测试匹配').click();
+    await button('定位匹配 1').click();
+    assert.ok(await original.isDisabled(), 'changing a pattern does not make the example text quotable');
+    assert.ok(await selectedMatch.isDisabled(), 'matches from example text cannot be quoted');
+    await button('编辑文本').click();
     await pattern.fill('(云依)|(\\d+)'); await flags.fill('g'); await text.fill('云依 yunyi 123 云依');
+    await original.click();
+    assert.equal(await references.first().textContent(), '云依 yunyi 123 云依');
     await button('测试匹配').click(); await page.waitForFunction(() => document.querySelectorAll('[data-testid="regex-match"]').length === 3);
     await match.nth(1).getByRole('button', { name: '定位匹配 2', exact: true }).click();
     await page.locator('mark[data-match-index="1"]').waitFor();
     assert.ok(await page.locator('mark[data-match-index="1"]').isVisible());
+    await selectedMatch.click();
+    assert.match(await references.nth(1).textContent(), /匹配 2 .*：123$/);
+    await button('编辑文本').click();
+    await text.fill('updated 321');
+    assert.ok(await selectedMatch.isDisabled(), 'editing the source invalidates match references');
+    await original.click();
+    assert.equal(await references.nth(2).textContent(), 'updated 321');
+    assert.equal(await references.first().textContent(), '云依 yunyi 123 云依', 'earlier snapshots stay unchanged');
+    assert.equal(await page.evaluate(() => window.__utilityFixture.requests.filter(r => r.type === 'ask.chat').length), 0);
+    await button('收起问依依').click();
+    await text.fill('云依 yunyi 123 云依');
     await button('复制匹配').click();
     assert.match(await page.evaluate(() => window.__utilityFixture.clipboard.at(-1)), /123/);
     await pattern.fill('('); assert.ok(await button('复制匹配').isDisabled());
@@ -313,7 +340,7 @@ function syntheticTool(request) {
     await button('测试匹配').click(); await visibleMessage(/超过 2.5 秒.*安全停止/);
     await pattern.fill('x'); await text.fill('x'); await button('测试匹配').click();
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="regex-match"]').length === 1);
-    checks.push('Regex capture groups, selected highlight, invalid pattern/flags, Unicode zero-width, non-global/empty, bounded scrolling');
+    checks.push('Regex real-text snapshots, demo isolation, stale references, capture groups, selected highlight, invalid pattern/flags, Unicode zero-width, non-global/empty, bounded scrolling');
     checks.push('Regex worker manual stop, 2.5-second pathological-pattern timeout and recovery');
   }
   async function verifySpecialized() {

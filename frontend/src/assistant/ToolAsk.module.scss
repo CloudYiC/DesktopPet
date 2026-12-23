@@ -21,7 +21,7 @@
 
 @container ask-workspace (min-width: 960px) {
   .shell[data-ask-layout=split] {
-    .layout { grid-template-columns: minmax(0, 1fr) clamp(320px, 33cqw, 460px); gap: 12px; }
+    .layout { position: relative; grid-template-columns: minmax(0, 1fr) var(--ask-width, clamp(320px, 33cqw, 460px)); gap: 12px; }
     .workspace {
       display: block; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
       container: ask-tool / inline-size;

@@ -33,7 +33,7 @@ $line: palette.$line;
   small { color: $muted; font-size: .75rem; }
   > button { flex-shrink: 0; min-height: 34px; padding: 6px 12px; color: $teal-dark; background: $paper; border: 1px solid $line; border-radius: 7px; font-size: .8125rem; }
 }
-.editorGrid { display: grid; min-width: 0; min-height: 0; grid-template-columns: 264px minmax(0, 1fr); gap: 12px; }
+.editorGrid { position: relative; display: grid; min-width: 0; min-height: 0; grid-template-columns: var(--pane-width, 264px) minmax(0, 1fr); gap: 12px; }
 .controls, .previewPane { min-width: 0; min-height: 0; background: $paper; border: 1px solid $line; border-radius: 12px; }
 .controls {
   padding: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
@@ -100,7 +100,7 @@ $line: palette.$line;
 .previews figure:last-child figcaption { color: palette.$teal; background: #eff7f5; }
 .sourceBar > button:hover:not(:disabled), .pickActions button:hover:not(:disabled) { background: palette.$teal-soft; border-color: #a5ceca; }
 .saveBar button:hover:not(:disabled), .dropZone button:hover:not(:disabled) { background: $teal-dark; }
-@mixin compactImage { .editorGrid { grid-template-columns: 228px minmax(0, 1fr); gap: 10px; } .controls { padding: 10px; } .previewPane { padding: 10px; } }
+@mixin compactImage { .editorGrid { grid-template-columns: var(--pane-width, 228px) minmax(0, 1fr); gap: 10px; } .controls { padding: 10px; } .previewPane { padding: 10px; } }
 @media (max-width: 1050px) { @include compactImage; }
 @container ask-tool (max-width: 830px) { @include compactImage; }
-@media (max-width: 800px) { .editorGrid { grid-template-columns: 208px minmax(0, 1fr); gap: 8px; } .previews { gap: 6px; } .imageStage { padding: 5px; } .colorInput { gap: 5px; } .previewHeading h2 { font-size: .875rem; } .saveBar span br { display: none; } }
+@media (max-width: 800px) { .editorGrid { grid-template-columns: var(--pane-width, 208px) minmax(0, 1fr); gap: 8px; } .previews { gap: 6px; } .imageStage { padding: 5px; } .colorInput { gap: 5px; } .previewHeading h2 { font-size: .875rem; } .saveBar span br { display: none; } }

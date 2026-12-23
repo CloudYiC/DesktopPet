@@ -20,7 +20,7 @@ $teal: palette.$primary;
 .workspace .primary, .workspace .stop { min-height: 36px; background: $teal; color: #fff; border-color: $teal; font-weight: 650; }
 .workspace .stop { background: palette.$danger-soft; border-color: color-mix(in srgb, palette.$danger 24%, $line); color: palette.$danger; }
 .workspace .primary:hover:not(:disabled) { background: palette.$deep; }
-.workbench { display: grid; flex: 1; min-width: 0; min-height: 0; grid-template-columns: clamp(290px, 29%, 320px) minmax(0, 1fr); gap: 12px; }
+.workbench { position: relative; display: grid; flex: 1; min-width: 0; min-height: 0; grid-template-columns: var(--pane-width, clamp(290px, 29%, 320px)) minmax(0, 1fr); gap: 12px; }
 .controls { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .controls > section { flex-shrink: 0; padding: 12px; border: 1px solid $line; border-radius: 10px; }
 .controls header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -110,7 +110,7 @@ $teal: palette.$primary;
   .messageFooter span:last-child { display: none; }
 }
 @media (max-width: 1000px) and (min-width: 901px) {
-  .workbench { grid-template-columns: 275px minmax(0, 1fr); gap: 10px; }
+  .workbench { grid-template-columns: var(--pane-width, 275px) minmax(0, 1fr); gap: 10px; }
   .controls > section { padding: 10px; }.messages { padding: 10px; }
 }
 @media (max-width: 900px) {

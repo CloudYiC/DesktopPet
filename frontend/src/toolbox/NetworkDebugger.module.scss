@@ -11,7 +11,7 @@
 .workspace input[type=checkbox] { accent-color: p.$primary; margin: 0; width: 14px; height: 14px; flex-shrink: 0; }
 .workspace h3 { margin: 0; font-size: .9375rem; }
 .workspace small { color: p.$muted; font-size: .75rem; line-height: 1.5; }
-.workbench { display: grid; grid-template-columns: clamp(320px, 32vw, 390px) minmax(0,1fr); gap: 12px; min-height: min-content; min-width: 0; flex: 1; }
+.workbench { position: relative; display: grid; grid-template-columns: var(--pane-width, clamp(320px, 32vw, 390px)) minmax(0,1fr); gap: 12px; min-height: min-content; min-width: 0; flex: 1; }
 // Only the results determine the wide grid's minimum height. Settings keep
 // their own scrollbar instead of forcing the entire workspace to their size.
 .editor { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow: hidden; contain: size; }
@@ -85,7 +85,7 @@
 .logRow pre { font: inherit; margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .logEmpty { display: grid; height: 100%; place-items: center; text-align: center; color: p.$console-muted; }
 .logPanel footer { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; flex-shrink: 0; color: p.$muted; padding-top: 8px; font-size: .6875rem; }
-@media (max-width:1100px) { .workbench { grid-template-columns: 310px minmax(0,1fr); gap: 10px; } .card { padding: 10px; } .sendActions { grid-template-columns: 1fr 1fr; } .sendActions .stop { grid-column: 1/-1; } .logPanel footer span:last-child { display: none; } }
+@media (max-width:1100px) { .workbench { grid-template-columns: var(--pane-width, 310px) minmax(0,1fr); gap: 10px; } .card { padding: 10px; } .sendActions { grid-template-columns: 1fr 1fr; } .sendActions .stop { grid-column: 1/-1; } .logPanel footer span:last-child { display: none; } }
 @media (max-width:900px) { .workspace { height: auto; } .workbench { display: flex; flex-direction: column; } .editor { contain: none; } .editor, .editScroll { overflow: visible; } .payloadCard textarea { min-height: 140px; } .logPanel { min-height: min-content; height: 490px; flex: none; } }
 
 
@@ -122,7 +122,7 @@
 .connectionRow button, .multicastRow button { min-height: 36px; }
 .packetTitle { margin-top: 8px; }
 @container ask-tool (max-width: 880px) {
-  .workbench { grid-template-columns: minmax(287px, 42%) minmax(0, 1fr); gap: 10px; }
+  .workbench { grid-template-columns: var(--pane-width, minmax(287px, 42%)) minmax(0, 1fr); gap: 10px; }
   .card { padding: 10px; }
   .logPanel footer span:last-child { display: none; }
 }

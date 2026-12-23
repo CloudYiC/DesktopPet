@@ -11,6 +11,7 @@ import type { ToolDefinition } from './catalog';
 import { createDefaultPacketDraft, validatePacketDraft, encodePacketPayload, convertPacketPayloadMode, isMulticastHost, encodeNetworkPayload, packetNetworkMode,
   parsePacketLibrary, serializePacketLibrary, mergePacketLibraries, PACKET_LIBRARY_STORAGE_KEY, MAX_PACKET_LIBRARY_BYTES,
   type PacketSenderDraft, type PacketLibrary, type SavedPacket } from './packetSenderModel';
+import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './NetworkDebugger.module.scss';
 
 const native = Boolean(window.chrome?.webview);
@@ -438,6 +439,7 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
         </section>
         </div>
       </div>
+      <PaneDivider name="network" label="调整网络操作区宽度" minLeft={287} minRight={292} />
       <div className={styles.right} data-testid="packet-sender-results">
         <section className={styles.card + ' ' + styles.logPanel} data-testid="network-receive">
           <header><h3>收发记录</h3><div className={styles.tabs} aria-label="日志显示格式">{([['text', '文本'], ['hex', 'HEX'], ['escaped', '转义']] as const).map(([value, label]) => <button key={value} aria-pressed={logMode === value} onClick={() => setLogMode(value)}>{label}</button>)}</div><label className={styles.follow}><input aria-label="显示时间" type="checkbox" checked={showTime} onChange={(e) => setShowTime(e.target.checked)} />时间</label><label className={styles.follow}><input type="checkbox" checked={follow} onChange={(e) => { followEnabled.current = e.target.checked; setFollow(e.target.checked); if (e.target.checked) showLatest(); }} />自动滚动</label><button disabled={!events.length} onClick={() => void copyLogs()}>复制</button><button onClick={() => { setEvents([]); setUnseen(false); followTail.current = true; }}>清空</button></header>

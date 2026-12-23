@@ -30,7 +30,7 @@
 .flagHints button[aria-pressed='true'] { border-color: color-mix(in srgb, var(--theme-primary) 25%, transparent); background: color-mix(in srgb, var(--theme-primary) 10%, var(--theme-paper)); color: var(--theme-primary-deep); }
 .flagHints b { font: bold .8125rem Consolas, monospace; }
 .flagHints > span { margin-left: auto; color: var(--theme-muted); font-size: .6875rem; }
-.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
+.columns { position: relative; display: grid; grid-template-columns: var(--pane-width, minmax(0, 1fr)) minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
 .editorPanel, .resultPanel { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
 .panelHeader { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; flex-wrap: wrap; gap: 6px; padding: 11px 14px; }
 .panelHeader h3 { margin: 0; font-size: .9375rem; display: flex; align-items: center; gap: 8px; }
