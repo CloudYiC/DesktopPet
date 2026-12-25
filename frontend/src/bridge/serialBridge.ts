@@ -1,6 +1,10 @@
 import { isNativeHost, requestNativePayload } from './hostBridge';
 
+export type SerialInterface = 'generic' | 'rs232' | 'rs422' | 'rs485';
+export type SerialDirection = 'auto' | 'rtsHigh' | 'rtsLow';
 export interface SerialOptions {
+  interfaceType: SerialInterface;
+  direction: SerialDirection;
   port: string; baud: number; dataBits: number; parity: number; stopBits: number; flowControl: number; dtr: boolean; rts: boolean;
 }
 export interface SerialPort { port: string; label: string; }
@@ -8,8 +12,9 @@ export interface SerialSnapshot {
   state: 'stopped' | 'opening' | 'open' | 'stopping' | 'error';
   port: string; baud: number; dataBits: number; parity: number; stopBits: number; flowControl: number;
   rxBytes: number; txBytes: number; lastError: string;
+  parityErrors?: number; frameErrors?: number; overrunErrors?: number; droppedEvents?: number;
 }
-export interface SerialEvent { id: number; kind: 'rx' | 'tx' | 'status' | 'error'; timestamp: number; dataHex: string; byteLength: number; message: string; }
+export interface SerialEvent { id: number; kind: 'rx' | 'tx' | 'status' | 'error'; timestamp: number; dataHex: string; byteLength: number; message: string; streamGap?: boolean; }
 export interface SerialPoll { snapshot: SerialSnapshot; events: SerialEvent[]; }
 
 /** Never report a simulated open/send success in a normal browser. */

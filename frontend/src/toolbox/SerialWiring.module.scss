@@ -1,0 +1,41 @@
+@use '../../../shared/tool-workspace/toolPalette' as p;
+
+.wiring {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: p.$ink;
+  font-size: .75rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  summary {
+    width: fit-content;
+    padding: 5px 0;
+    cursor: pointer;
+    color: p.$deep;
+    &:focus-visible { outline: 2px solid p.$primary; outline-offset: 1px; }
+  }
+
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    border-radius: 0 0 6px 6px;
+    background: p.$surface;
+    text-align: center;
+  }
+  caption {
+    padding: 5px;
+    color: p.$blue;
+    background: p.$blue-soft;
+    border-radius: 6px 6px 0 0;
+    font-weight: 600;
+  }
+  th { padding: 4px 1px 2px; font-weight: 500; color: p.$muted; }
+  th:nth-child(2) { width: 24%; }
+  td { padding: 2px 1px; font: 600 .8rem/1.35 Consolas, monospace; }
+  td:nth-child(2) { color: p.$teal; font-family: inherit; }
+  tr:last-child td { padding-bottom: 6px; }
+  p { margin: 6px 0 0; }
+  .note { color: p.$amber; margin-bottom: 6px; }
+}

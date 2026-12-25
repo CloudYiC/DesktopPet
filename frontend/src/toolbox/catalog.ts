@@ -47,7 +47,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   { id: 'url-encode', name: 'URL 编解码', shortName: 'URL', description: '使用 RFC 3986 C 核心处理 URL 或组件。', category: 'network', glyph: '%', runtime: 'c-core' },
   { id: 'packet-inspector', name: '十六进制报文分析器', shortName: 'Packet', description: '粘贴抓包 Hex，查看字节偏移、协议层与自定义字段。', category: 'network', glyph: 'HEX', runtime: 'c-core' },
   { id: 'network-debugger', name: '网络调试助手', shortName: 'Net Assist', description: 'TCP/UDP 收发调试，管理常用报文库、组播与定时或批次发包。', keywords: ['发包工具', 'Packet Sender', 'HEX', '转义字节', '载入文件'], category: 'network', glyph: 'NET', runtime: 'native-system' },
-  { id: 'serial-debugger', name: '串口调试助手', shortName: 'Serial COM', description: '配置串口参数，按文本或 HEX 收发数据并循环发送。', category: 'network', glyph: 'COM', runtime: 'native-system' },
+  { id: 'serial-debugger', name: '串口调试助手', shortName: 'Serial COM', description: '调试 RS-232、RS-422、RS-485 串口，支持分帧与 CRC 校验。', keywords: ['RS232', 'RS422', 'RS485', 'CRC', '半双工', '全双工', 'RTS', 'HEX', '循环发送'], category: 'network', glyph: 'COM', runtime: 'native-system' },
   { id: 'mqtt-debugger', name: 'MQTT 调试助手', shortName: 'MQTT', description: '连接 MQTT Broker，订阅主题、查看消息并发布数据。', category: 'network', glyph: 'MQ', runtime: 'native-system' },
   { id: 'modbus-debugger', name: 'Modbus 调试助手', shortName: 'Modbus RTU TCP', description: '通过 RTU 或 TCP 读取线圈和寄存器，经确认后写入数据。', category: 'network', glyph: 'MB', runtime: 'native-system' },
   { id: 'system-inspector', name: '系统中心', shortName: 'System', description: '只读查看 Windows、硬件、显示、网络和资源状态。', category: 'system', glyph: 'PC', runtime: 'native-system' },

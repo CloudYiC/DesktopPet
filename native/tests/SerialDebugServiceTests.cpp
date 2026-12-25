@@ -55,15 +55,26 @@ int main() {
   std::string missing;
   for (int number = 65535; number > 65000; --number) { const std::string port = "COM" + std::to_string(number); if (!ports.count(port)) { missing = port; break; } }
   if (!missing.empty()) {
+    const auto invalidDirection = [&](const char* type, const char* direction, int flow) {
+      return Rejects([&] { service.Handle("start", {{"port", missing}, {"interfaceType", type}, {"direction", direction}, {"flowControl", flow}}); });
+    };
+    ok &= Check(invalidDirection("can", "auto", 0) && invalidDirection("rs485", "unknown", 0), "only known interfaces and directions");
+    ok &= Check(invalidDirection("rs422", "rtsHigh", 0) && invalidDirection("generic", "rtsLow", 0), "manual RTS requires 485");
+    ok &= Check(invalidDirection("rs485", "rtsHigh", 1) && invalidDirection("rs485", "rtsLow", 2), "manual RTS requires no flow control");
     const auto begin = std::chrono::steady_clock::now();
     const auto opened = service.Handle("start", {{"port", missing}});
     ok &= Check(opened["snapshot"]["state"] == "opening", "open is asynchronous");
+    ok &= Check(opened["snapshot"]["interfaceType"] == "generic" && opened["snapshot"]["direction"] == "auto", "default COM settings are compatible");
+    for (const char* key : {"parityErrors", "frameErrors", "overrunErrors", "droppedEvents"}) {
+      ok &= Check(opened["snapshot"][key] == 0, "new session counters are zero");
+    }
     ok &= Check(std::chrono::steady_clock::now() - begin < std::chrono::milliseconds(500), "start never waits for COM IO");
     bool failed = false;
     for (int i = 0; i < 200; ++i) { if (service.Handle("poll", empty)["snapshot"]["state"] == "error") { failed = true; break; } std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
     ok &= Check(failed, "nonexistent COM produces explicit error");
     service.Stop();
-    service.Handle("start", {{"port", missing}});
+    const auto manual = service.Handle("start", {{"port", missing}, {"interfaceType", "rs485"}, {"direction", "rtsLow"}});
+    ok &= Check(manual["snapshot"]["interfaceType"] == "rs485" && manual["snapshot"]["direction"] == "rtsLow", "bridge accepts inverted manual 485");
     service.Handle("stop", empty);
     service.Stop();
     ok &= Check(service.Handle("poll", empty)["snapshot"]["state"] == "stopped", "close cancels worker and service can restart");

@@ -1,0 +1,86 @@
+@use '../../../shared/tool-workspace/toolPalette' as p;
+
+.picker { margin-bottom: 8px; min-width: 0; }
+// The connection summary still shows the port and line settings. Expand
+// advanced settings to inspect the locked fields without disconnecting.
+.fields[data-compact='true'] > label { display: none; }
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid p.$line;
+  background: p.$paper;
+  &.choices button {
+    min-width: 0;
+    padding: 3px 0;
+    min-height: 28px;
+    font-size: .75rem;
+    border: none;
+    color: p.$muted;
+    &:hover:not(:disabled) { background: p.$teal-soft; color: p.$deep; }
+    &[aria-pressed='true'] { color: white; background: p.$primary; font-weight: 600; opacity: 1; }
+  }
+}
+.direction {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 6px 8px;
+  margin-top: 8px;
+  color: p.$muted;
+  font-size: .75rem;
+  label { display: grid; gap: 4px; min-width: 0; }
+  select { min-width: 0; width: 100%; padding-inline: 5px; }
+  span { grid-column: 1 / -1; color: p.$amber; }
+}
+.append, .append label, .summary, .stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: p.$muted;
+  font-size: .75rem;
+}
+.append {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  code { padding: 1px 5px; background: p.$teal-soft; border-radius: 4px; color: p.$deep; }
+}
+.monitor { flex-shrink: 0; min-width: 0; }
+.summary {
+  margin-top: 8px;
+  &.summary button {
+    min-width: 0;
+    background: p.$blue-soft;
+    color: p.$blue;
+    border-color: transparent;
+    min-height: 28px;
+    padding: 3px 7px;
+    &:hover { border-color: currentColor; }
+    &:last-child { flex-shrink: 0; margin-left: auto; background: p.$surface; color: p.$deep; }
+    &[data-warning='true'] { background: p.$amber-soft; color: p.$amber; }
+  }
+  span, button:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+.stats {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 7px;
+  b { color: p.$ink; }
+  small { flex-basis: 100%; line-height: 1.5; font-size: .7rem; }
+}
+.badge {
+  user-select: none;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: p.$console-error;
+  [data-crc='ok'] & { color: p.$rx; }
+}
+.settings {
+  display: grid;
+  gap: 14px;
+  label.check { display: flex; align-items: center; }
+  input { accent-color: p.$primary; }
+}
+.help { color: p.$muted; font-size: .8125rem; line-height: 1.65; }
