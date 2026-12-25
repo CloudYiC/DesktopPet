@@ -34,6 +34,7 @@ const profiles: Record<string, ReturnType<typeof profile>> = {
   'system-inspector': profile('引用系统摘要，了解资源占用和硬件配置。', '解读资源占用', '解释系统配置'),
   'port-manager': profile('引用当前筛选统计，了解端口和连接状态。', '解释端口状态', '如何判断本机端口冲突？'),
   'software-uninstaller': profile('引用所选软件的摘要，了解卸载前需要核对的事项。', '卸载前要备份什么？', '如何判断哪些数据应保留？'),
+  coordinates: profile('快捷引用只包含换算设置，不含实际坐标或定位结果。', '什么是东北天坐标？', '椭球高和海拔有什么区别？'),
   'image-toolbox': profile('快捷引用只包含转换参数。如需查看图片，请手动添加附件。', '检查宽高比', '怎样兼顾清晰度和文件大小？'),
   'database-studio': profile('在编辑器选中 SQL 或引用对象定义，不会自动附带结果表。', '逐段解释 SQL', '检查字段和查询条件'),
 };

@@ -29,7 +29,7 @@ const { chromium } = require('playwright');
     fs.mkdirSync(output, { recursive: true });
     const cards = await page.getByRole('article').filter({ has: page.getByRole('button', { name: '打开', exact: true }) }).evaluateAll((elements) =>
       elements.map((element) => ({ name: element.querySelector('h3').textContent, description: element.querySelector('p').textContent })));
-    assert.equal(cards.length, 20);
+    assert.equal(cards.length, 21);
     assert.equal(cards.filter((card) => card.name === '网络调试助手').length, 1);
     assert.equal(cards.some((card) => card.name === '发包工具'), false);
     assert.equal(Math.round((await sidebar().boundingBox()).width), 192);

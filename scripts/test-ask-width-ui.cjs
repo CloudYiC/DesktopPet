@@ -73,7 +73,7 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:18779/?mode=dashboard');
     await home();
     const names = await page.getByRole('article').locator('h3').allTextContents();
-    assert.equal(names.length, 20);
+    assert.equal(names.length, 21);
     const innerChecks = [];
     for (const name of names) {
       await open(name);
@@ -135,7 +135,8 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
       }
       await click('← 返回工具列表');
     }
-    assert.equal(innerChecks.length, 14, 'all two-column workspaces except the unopened database: ' + innerChecks);
+    assert.ok(innerChecks.includes('定位与坐标转换'), 'coordinate input and output panes are resizable');
+    assert.equal(innerChecks.length, 15, 'all two-column workspaces except the unopened database: ' + innerChecks);
 
     await open('UUID 生成器');
     const initial = await width();
@@ -196,6 +197,6 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     }
     await noMessages();
     assert.deepEqual(errors, []);
-    console.log('PASS: all 20 chat dividers, pointer and keyboard limits, reset, shared width, draft isolation, compact/full layouts and reload. No model calls.');
+    console.log('PASS: all 21 chat dividers, pointer and keyboard limits, reset, shared width, draft isolation, compact/full layouts and reload. No model calls.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

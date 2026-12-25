@@ -23,6 +23,7 @@ import { UtilitySpecializedWorkspace } from './UtilitySpecializedWorkspace';
 import { RegexWorkspace } from './RegexWorkspace';
 import { SystemCenterWorkspace } from './SystemCenterWorkspace';
 import { PortManagerWorkspace } from './PortManagerWorkspace';
+import { CoordinatesWorkspace } from './CoordinatesWorkspace';
 
 interface ToolboxProps {
   category: ToolCategoryId | null;
@@ -76,6 +77,7 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
       switch (activeTool.id) {
         case 'system-inspector': return <SystemCenterWorkspace {...props} />;
         case 'port-manager': return <PortManagerWorkspace {...props} />;
+        case 'coordinates': return <CoordinatesWorkspace {...props} />;
         case 'database-studio': return <DatabaseStudio {...props} />;
         case 'image-toolbox': return <ImageToolbox {...props} />;
         case 'software-uninstaller': return <SoftwareUninstaller {...props} />;

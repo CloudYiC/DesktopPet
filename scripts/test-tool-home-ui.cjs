@@ -49,7 +49,7 @@ const { chromium } = require('playwright');
         assert.ok(geometry.leftGap >= 12 && geometry.leftGap <= 20, `${label}: standard content inset remains`);
         assert.ok(geometry.scrollWidth <= geometry.contentWidth + 1, `${label}: no page-wide horizontal overflow`);
         assert.ok(geometry.brandCenterDelta <= 1, `${label}: app title stays centered with its logo`);
-        assert.equal(await main.getByRole('article').count(), 20, `${label}: every built-in tool remains available`);
+        assert.equal(await main.getByRole('article').count(), 21, `${label}: every built-in tool remains available`);
         await page.screenshot({ path: path.join(output, `${label.replace('/', '-')}.png`), animations: 'disabled' });
       }
     }
@@ -65,7 +65,7 @@ const { chromium } = require('playwright');
     await main.getByRole('button', { name: /网络与协议/ }).click();
     assert.equal(await main.getByRole('article').count(), 6, 'category navigation still filters the catalog');
     await sidebar.getByRole('button', { name: /^工具首页/ }).click();
-    assert.equal(await main.getByRole('article').count(), 20, 'home navigation restores every tool');
+    assert.equal(await main.getByRole('article').count(), 21, 'home navigation restores every tool');
     assert.equal(await sidebar.getByRole('button', { name: '10 秒后测试提醒', exact: true }).count(), 1, 'test-reminder entry is preserved, without triggering it');
     assert.deepEqual(errors, [], 'no uncaught browser errors');
     console.log('PASS: compact home and centered brand at four client sizes/two text sizes; categories, search, direct-open and reminder entry preserved.');

@@ -90,7 +90,7 @@ function geometry(source, file) {
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:18779/?mode=dashboard');
     await page.getByRole('button', { name: /^工具首页/ }).click();
     const names = await page.getByRole('article').filter({ has: page.getByRole('button', { name: '打开', exact: true }) }).locator('h3').allTextContents();
-    assert.equal(names.length, 20);
+    assert.equal(names.length, 21);
     assert.equal(names.filter((name) => name === '网络调试助手').length, 1);
     assert.equal(names.includes('发包工具'), false);
     for (const theme of ['apricot', 'cloud', 'rose']) {
@@ -167,6 +167,6 @@ function geometry(source, file) {
       }
     }
     assert.deepEqual(errors, []);
-    console.log('PASS palette UI: all 20 tools / 3 themes open; 17 palette-aligned titles, readable solid actions, distinct input/output and unchanged sidebar. Synthetic preview only.');
+    console.log('PASS palette UI: all 21 tools / 3 themes open; 18 palette-aligned titles, readable solid actions, distinct input/output and unchanged sidebar. Synthetic preview only.');
   } finally { await context.close(); await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

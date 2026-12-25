@@ -11,8 +11,9 @@ const storageKey = 'yiyi.plugins.installed.v2';
 const catalog = fs.readFileSync(path.resolve(__dirname, '../frontend/src/toolbox/catalog.ts'), 'utf8');
 const tools = Array.from(catalog.matchAll(/\{ id: '([^']+)', name: '([^']+)'[^\n]*?category: '([^']+)'/g),
   ([, id, name, category]) => ({ id, name, category }));
-assert.equal(tools.length, 20, 'the desktop contains 20 working built-in tools after merging Packet Sender');
-assert.equal(new Set(tools.map((tool) => tool.id)).size, 20);
+assert.equal(tools.length, 21, 'the desktop contains 21 working built-in tools');
+assert.equal(new Set(tools.map((tool) => tool.id)).size, 21);
+assert.equal(tools.find((tool) => tool.id === 'coordinates')?.category, 'system');
 assert.equal(tools.some((tool) => tool.id === 'packet-sender'), false, 'Packet Sender has no separate card');
 assert.equal(tools.filter((tool) => tool.id === 'network-debugger').length, 1, 'network tools have one shared entry');
 const ts = require(path.resolve(__dirname, '../frontend/node_modules/typescript'));
@@ -58,7 +59,11 @@ const scenarios = [
           autoHideEnabled: false, autoHideMinutes: 15, characters: [], activeCharacterId: 'builtin',
           workspaceTheme: 'warm', workspaceTextSize: 'comfortable', openLastView: true,
           lastDashboardView: scenario.view, lastToolCategory: scenario.category };
-        const fixture = window.__builtinFixture = { requests: [], syncCount: 0, app };
+        const fixture = window.__builtinFixture = { requests: [], syncCount: 0, locationRequests: 0, app };
+        Object.defineProperty(navigator, 'geolocation', { value: {
+          getCurrentPosition() { fixture.locationRequests += 1; },
+          watchPosition() { fixture.locationRequests += 1; },
+        } });
         if (!window.chrome) window.chrome = {};
         window.chrome.webview = {
           addEventListener: (_type, listener) => listeners.add(listener),
@@ -133,7 +138,13 @@ const scenarios = [
           assert.equal(await cards().count(), 1, `${query}: a single unified network result`);
           assert.equal(await cards().getByRole('heading').innerText(), '网络调试助手');
         }
+        for (const query of ['经纬度', '东北天', 'WGS84', 'ecef', 'ENU']) {
+          await search.fill(query);
+          assert.equal(await cards().count(), 1, query + ': unique coordinate tool');
+          assert.equal(await cards().getByRole('heading').innerText(), '定位与坐标转换');
+        }
         await search.fill(''); assert.equal(await cards().count(), tools.length, 'search clearing restores all built-ins');
+        assert.equal(await page.evaluate(() => window.__builtinFixture.locationRequests), 0, 'opening tools never requests location');
         const unexpected = await page.evaluate(() => window.__builtinFixture.requests.filter((request) => {
           if (['app.ready', 'workspace.navigation.update', 'system.snapshot', 'ports.list', 'software.list', 'network.poll', 'network.stop', 'network.interfaces'].includes(request.type)) return false;
           if (/^(serial|mqtt|modbus)\.(enumerate|ports|poll|stop)$/.test(request.type)) return false;

@@ -29,7 +29,7 @@ export interface ToolDefinition {
 export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: 'data', label: '数据处理', shortLabel: '数据处理', description: '格式化、检查、编码并转换代码和结构化数据。', glyph: '01' },
   { id: 'network', label: '网络与协议', shortLabel: '网络协议', description: '分析 URL、协议、载荷和请求数据。', glyph: '◎' },
-  { id: 'system', label: '系统工具', shortLabel: '系统工具', description: '查看文件、端口、进程和设备环境。', glyph: '▣' },
+  { id: 'system', label: '系统工具', shortLabel: '系统工具', description: '查看设备环境、管理软件和端口、定位与换算坐标。', glyph: '▣' },
   { id: 'file-conversion', label: '文件处理', shortLabel: '文件处理', description: '预览、调整并转换本地图片文件。', glyph: '⇄' },
 ];
 
@@ -53,6 +53,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   { id: 'system-inspector', name: '系统中心', shortName: 'System', description: '只读查看 Windows、硬件、显示、网络和资源状态。', category: 'system', glyph: 'PC', runtime: 'native-system' },
   { id: 'port-manager', name: '端口管理', shortName: 'Ports', description: '查看 IPv4 TCP/UDP 端口，并经确认结束非关键进程。', category: 'system', glyph: ':80', runtime: 'native-system' },
   { id: 'software-uninstaller', name: '软件卸载', shortName: 'Uninstall', description: '启动注册卸载程序，并审核清理配置、插件、缓存与程序残留。', category: 'system', glyph: 'APP', runtime: 'native-system' },
+  { id: 'coordinates', name: '定位与坐标转换', shortName: 'Coordinates', description: '获取当前经纬度，换算大地、地心地固和东北天坐标。', keywords: ['当前位置', '坐标系', 'WGS84', 'WGS 84', 'GPS', 'GNSS', '北斗', 'BLH', 'LLA', 'ECEF', 'ENU', '椭球高', '参考点'], category: 'system', glyph: 'GEO', runtime: 'react' },
   { id: 'image-toolbox', name: '图片转换器', shortName: 'Image', description: '本地预览、缩放、旋转、翻转并导出 PNG/JPEG/WebP/ICO。', category: 'file-conversion', glyph: 'IMG', runtime: 'react' },
   { id: 'database-studio', name: '数据库工作台', shortName: 'Database', description: '打开或新建 SQLite，查看结构并安全执行 SQL。', category: 'data', glyph: 'DB', runtime: 'native-system' },
 ];

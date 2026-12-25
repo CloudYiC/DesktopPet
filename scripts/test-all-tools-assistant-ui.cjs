@@ -23,7 +23,7 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     await page.getByRole('heading',{name:'MQTT 调试助手',exact:true}).waitFor();
     await page.getByRole('button',{name:/^工具首页/}).click();
     const names = await page.getByRole('article').locator('h3').allTextContents();
-    assert.equal(names.length,20);
+    assert.equal(names.length,21);
     const overflow = [];
     for (const name of names) {
       await open(name);
@@ -47,6 +47,11 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
           assert.deepEqual(choices,['引用生成规则']);
           await click('引用生成规则');
           assert.match(await refs.textContent(),/长度.*字符类型/);
+        }
+        if (name === '定位与坐标转换') {
+          assert.deepEqual(choices,['引用换算设置']);
+          await click('引用换算设置');
+          assert.match(await refs.textContent(),/WGS\s*84/i);
         }
         if (name === '哈希计算') {
           assert.deepEqual(choices,['引用算法','引用摘要']);
@@ -127,6 +132,6 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(overflow,[]);
-    console.log('PASS: all 20 tool entries, independent drafts, explicit snapshots, privacy, 3 viewport sizes and one reviewed synthetic model call.');
+    console.log('PASS: all 21 tool entries, independent drafts, explicit snapshots, privacy, 3 viewport sizes and one reviewed synthetic model call.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
