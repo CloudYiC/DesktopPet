@@ -9,6 +9,7 @@
   flex-wrap: wrap;
 }
 .toolbar { flex-shrink: 0; }
+.headerActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .workspace .ask {
   display: inline-flex;
   gap: 5px;

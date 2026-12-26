@@ -25,7 +25,7 @@ function hostFixture(native = true) {
   vm.runInNewContext(compiled, { exports: output, window, TextEncoder, TextDecoder },
     { filename: 'hostBridge.test.js' });
   return {
-    api: output, sent,
+    api: output, sent, window,
     reply(message) { listeners.forEach((listener) => listener({ data: message })); },
   };
 }
@@ -48,6 +48,46 @@ for (const prefix of ['serial', 'mqtt', 'modbus', 'network']) {
     await assert.rejects(request, /连接失败/);
   });
 }
+
+test('serial lesson has a dedicated request and never forwards URLs, files or serial data', async () => {
+  const fixture = hostFixture();
+  fixture.window.navigator = { userActivation: { isActive: false } };
+  await assert.rejects(fixture.api.openSerialLessonVideo(), /请点击/);
+  assert.equal(fixture.sent.length, 0);
+  fixture.window.navigator.userActivation.isActive = true;
+  const request = fixture.api.openSerialLessonVideo({ url: 'https://example.invalid', hex: '41' });
+  const message = fixture.sent[0];
+  assert.equal(message.type, 'lesson.serial.open');
+  assert.deepEqual(Object.keys(message.payload), ['requestId']);
+  const { requestId } = message.payload;
+  fixture.reply({ type: 'lesson.serial.open.result', payload: { requestId } });
+  await request;
+  const retry = fixture.api.openSerialLessonVideo();
+  fixture.reply({ type: 'lesson.serial.open.error',
+    payload: { requestId: fixture.sent[1].payload.requestId, message: '无法打开默认浏览器' } });
+  await assert.rejects(retry, /无法打开默认浏览器/);
+});
+
+test('browser preview and native host both use the same fixed HTTPS course only', async () => {
+  const url = 'https://www.bilibili.com/video/BV1th411z7sn?p=25';
+  const fixture = hostFixture(false);
+  const launched = [];
+  fixture.window.open = (...args) => { launched.push(args); };
+  await fixture.api.openSerialLessonVideo('file:///ignored');
+  assert.deepEqual(launched, [[url, '_blank', 'noopener,noreferrer']]);
+  assert.equal(fixture.sent.length, 0);
+  fixture.window.open = () => { throw new Error('blocked'); };
+  await assert.rejects(fixture.api.openSerialLessonVideo(), /弹窗设置/);
+
+  const app = fs.readFileSync(path.join(root, 'native/src/Application.cpp'), 'utf8');
+  const handler = app.split('if (type == "lesson.serial.open") {')[1].split('if (type == "shortcuts.save")')[0];
+  const preflight = handler.split('ShellExecuteExW(')[0];
+  assert.match(preflight, /source\.Kind\(\) != WindowKind::Dashboard/);
+  assert.match(preflight, /!IsWindowVisible\(window\) \|\| IsIconic\(window\)/);
+  assert.match(preflight, /message\.size\(\) != 2 \|\| payload\.size\(\) != 1/);
+  assert.deepEqual(Array.from(handler.matchAll(/\.lpFile = ([^;]+);/g), (match) => match[1]), ['L"' + url + '"']);
+  assert.doesNotMatch(handler, /lpParameters|CreateProcess|\.Navigate\(/);
+});
 
 test('payload cannot replace the bridge-generated request identifier', async () => {
   const fixture = hostFixture();

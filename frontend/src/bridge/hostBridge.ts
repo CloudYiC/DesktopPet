@@ -317,6 +317,8 @@ if (nativeBridge) {
       }
     }
     if (message.type.startsWith('ask.') ||
+        message.type === 'lesson.serial.open.result' ||
+        message.type === 'lesson.serial.open.error' ||
         message.type.startsWith('shortcuts.') ||
         message.type.startsWith('system.snapshot.') ||
         message.type.startsWith('system.ipv4.apply.') ||
@@ -386,6 +388,22 @@ export function requestNativePayload<T>(
     });
     nativeBridge.postMessage({ type, payload: { ...payload, requestId } });
   });
+}
+
+/** Only a direct user action may open the fixed course. No serial data leaves this page. */
+export async function openSerialLessonVideo(): Promise<void> {
+  if (window.navigator?.userActivation?.isActive === false) {
+    throw new Error('请点击依依课堂中的在线视频链接。');
+  }
+  if (nativeBridge) {
+    await requestNativePayload('lesson.serial.open', {});
+    return;
+  }
+  try {
+    window.open('https://www.bilibili.com/video/BV1th411z7sn?p=25', '_blank', 'noopener,noreferrer');
+  } catch {
+    throw new Error('无法打开课程，请检查浏览器的弹窗设置。');
+  }
 }
 
 /** Reads non-sensitive system metrics through a dedicated read-only bridge. */

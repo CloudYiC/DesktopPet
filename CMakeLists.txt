@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(CloudYiAssistant VERSION 1.5.0 LANGUAGES C CXX)
+project(CloudYiAssistant VERSION 1.6.0 LANGUAGES C CXX)
 
 include(CTest)
 

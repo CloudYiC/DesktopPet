@@ -587,7 +587,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.5.0";
+    const std::string marker = "CuteYiyiDesktopPet 1.6.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 
@@ -646,6 +646,40 @@ void Application::HandleWebMessage(WebViewWindow& source,
         return;
       }
       OpenWorkspaceDestination("shortcuts", shortcut);
+      return;
+    }
+    if (type == "lesson.serial.open") {
+      std::string requestId;
+      if (!TryReadJsonString(payload, "requestId", &requestId) ||
+          requestId.empty() || requestId.size() > 80) return;
+      const auto fail = [&](const char* reason) {
+        source.PostJson(nlohmann::json{{"type", "lesson.serial.open.error"},
+            {"payload", {{"requestId", requestId}, {"message", reason}}}}.dump());
+      };
+      const HWND window = source.Handle();
+      if (source.Kind() != WindowKind::Dashboard || quitting_ ||
+          !IsWindowVisible(window) || IsIconic(window)) {
+        fail("请从工作台中的依依课堂打开视频。");
+        return;
+      }
+      if (message.size() != 2 || payload.size() != 1) {
+        fail("课程请求无效，请重新打开依依课堂。");
+        return;
+      }
+      // Never pass WebView input, serial data, or a local video path to the shell.
+      SHELLEXECUTEINFOW execute{};
+      execute.cbSize = sizeof(execute);
+      execute.fMask = SEE_MASK_FLAG_NO_UI;
+      execute.hwnd = window;
+      execute.lpVerb = L"open";
+      execute.lpFile = L"https://www.bilibili.com/video/BV1th411z7sn?p=25";
+      execute.nShow = SW_SHOWNORMAL;
+      if (!ShellExecuteExW(&execute)) {
+        fail("无法打开默认浏览器，请检查系统浏览器设置。");
+        return;
+      }
+      source.PostJson(nlohmann::json{{"type", "lesson.serial.open.result"},
+          {"payload", {{"requestId", requestId}}}}.dump());
       return;
     }
     if (type == "shortcuts.save") {

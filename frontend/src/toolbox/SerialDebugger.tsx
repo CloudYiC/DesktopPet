@@ -7,6 +7,7 @@ import { enumerateSerial, pollSerial, sendSerial, serialPayload, startSerial, st
 import { modbusCrcHex } from './serialFrames';
 import { SerialStream, appendRecords, defaultRule, type DisplayEvent } from './serialStream';
 import { SerialInterfacePicker, SerialMonitor } from './SerialProtocol';
+import { SerialClassroom } from './SerialClassroom';
 import { AskYiyiPanel, type SerialQuote, type SerialCommand } from '../assistant/AskYiyiPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { serialSelection } from './serialSelection';
@@ -227,9 +228,12 @@ export function SerialDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
   return <section className={`${styles.workspace} ${ai.workspace}`} data-testid="serial-workspace" data-chat={chatOpen} data-expanded={expanded}>
     <div className={ai.toolbar}>
       <ToolWorkspaceHeader title={tool.name} onBack={onBack} />
+      <div className={ai.headerActions}>
+      <SerialClassroom repeating={repeat && ready} />
       <button className={ai.ask} type="button" onClick={() => chatOpen ? closeChat() : setChatOpen(true)} aria-expanded={chatOpen} aria-controls="serial-chat">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M10 2c0 7-3 10-8 10 5 0 8 3 8 10 0-7 3-10 8-10-5 0-8-3-8-10zM19 2v6m-3-3h6" /></svg>问依依
       </button>
+      </div>
     </div>
     <div className={`${styles.split} ${ai.split}`}>
     <div className={`${styles.controls} ${ai.controls}`} data-testid="serial-controls">

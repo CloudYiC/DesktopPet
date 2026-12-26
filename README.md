@@ -4,7 +4,8 @@
 
 ## 当前功能
 
-- 当前桌面版本为 **v1.5.0**。在「系统工具 → 系统中心 → [网卡与 IPv4](docs/system-permissions.md#网卡与-ipv4)」查看网卡总数、连接状态、地址、子网掩码、网关及 DNS。支持为符合条件的 Windows 网卡配置 DHCP 或静态 IPv4，并单独设置 DNS。应用更改需要确认和管理员权限，可能中断当前连接。
+- 当前桌面版本为 **v1.6.0**。在「网络协议 → 串口调试助手 → [依依课堂](docs/device-debuggers.md#依依课堂)」离线试一试：同样输入 `41`，文本和 HEX 各会发出几个字节？首课内置中文讲解视频、互动演示和随堂练习，不操作真实串口。也可选择本机 MP4，或主动打开 B 站串口课程。
+- 在「系统工具 → 系统中心 → [网卡与 IPv4](docs/system-permissions.md#网卡与-ipv4)」查看网卡总数、连接状态、地址、子网掩码、网关及 DNS。支持为符合条件的 Windows 网卡配置 DHCP 或静态 IPv4，并单独设置 DNS。应用更改需要确认和管理员权限，可能中断当前连接。
 - 在「网络协议 → [串口调试助手](docs/device-debuggers.md#串口调试助手)」内选择通用串口、RS-232、RS-422 或 RS-485，查看接线示意。两线 RS-485 支持转换器自动收发或 RTS 控制方向。支持定长 / HEX 帧尾分帧、CRC-16/MODBUS 追加与校验、通信异常统计。仍需与设备电平匹配的串口或转换器。
 - [定位与坐标转换](docs/coordinates.md)：按需获取本机经纬度或手动输入设备坐标，离线换算 WGS 84 大地坐标、地心地固 XYZ 和东北天 ENU，查看相对原点的方向与偏移。
 - 全部 21 个工具的「问依依」在并排时均可拖动调宽，双击分隔线恢复默认；各工具的输入、结果等主要左右分栏也支持独立调节。正则表达式默认空白，按需引用用户实际输入的原文或当前匹配。见[分栏操作与更新说明](docs/ask-yiyi.md)。
@@ -193,7 +194,7 @@ Evergreen Standalone Installer（x64）。打包前验证两个微软前置程�
 生成结果位于：
 
 ```text
-out/dist/CloudYiAssistant-Setup-1.5.0.exe
+out/dist/CloudYiAssistant-Setup-1.6.0.exe
 ```
 
 安装包支持 Windows 10/11 x64，并提供：
@@ -218,7 +219,7 @@ out/dist/CloudYiAssistant-Setup-1.5.0.exe
 
 ## 在另一台电脑安装
 
-把单个 `CloudYiAssistant-Setup-1.5.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
+把单个 `CloudYiAssistant-Setup-1.6.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
 按向导安装即可，不需要复制源码、`ui` 文件夹或另外下载运行库。当前个人构建没有购买代码签名
 证书，因此 Windows SmartScreen 可能显示“未知发布者”；确认安装包来自可信来源后，
 可以选择“更多信息”继续运行。正式公开分发前建议为安装包添加 Authenticode 签名。
