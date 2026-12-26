@@ -3,9 +3,13 @@
 #include <exception>
 
 #include "Milo/Application.h"
+#include "Milo/Ipv4Configuration.h"
 #include "Milo/Utils.h"
 
-int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
+int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int showCommand) {
+  // A one-shot elevated request must never initialize WebView2, the tray,
+  // user storage or any other application capability.
+  if (milo::ipv4::IsHelperCommand(args)) return milo::ipv4::RunHelper(args);
   // The manifest selects Per-Monitor V2 before startup. Keep the API call as a
   // defensive fallback for builds launched outside the Visual Studio generator;
   // ERROR_ACCESS_DENIED simply means the manifest has already set the context.

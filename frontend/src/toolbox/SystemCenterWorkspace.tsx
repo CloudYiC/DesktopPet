@@ -4,6 +4,7 @@ import { ToolAsk } from '../assistant/ToolAsk';
 import type { SystemSnapshot } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
+import { NetworkAdaptersPanel } from './NetworkAdaptersPanel';
 import styles from './SystemCenterWorkspace.module.scss';
 
 interface SystemCenterProps {
@@ -11,15 +12,16 @@ interface SystemCenterProps {
   onBack(): void;
 }
 
-type SectionId = 'device' | 'processor' | 'memory' | 'network';
+type SectionId = 'device' | 'processor' | 'memory' | 'adapters' | 'network';
 const sections: { id: SectionId; label: string }[] = [
   { id: 'device', label: '设备与系统' },
   { id: 'processor', label: '处理器与显示' },
   { id: 'memory', label: '内存与存储' },
+  { id: 'adapters', label: '网卡与 IPv4' },
   { id: 'network', label: '网络与环境' },
 ];
 
-/** Read-only system overview: compact metrics stay visible while details change by tab. */
+/** Snapshots are read-only. Network changes require a separate review and native request. */
 export function SystemCenterWorkspace({ tool, onBack }: SystemCenterProps) {
   const [snapshot, setSnapshot] = useState<SystemSnapshot | null>(null);
   const [section, setSection] = useState<SectionId>('device');
@@ -108,12 +110,13 @@ export function SystemCenterWorkspace({ tool, onBack }: SystemCenterProps) {
             >{item.label}</button>)}
           </div>
           <div id={`${tabId}-panel-${section}`} className={styles.panel} role="tabpanel" aria-labelledby={`${tabId}-${section}`} tabIndex={0}>
-            <dl className={styles.infoGrid}>
+            {section === 'adapters' ? <NetworkAdaptersPanel snapshot={snapshot} refreshing={busy}
+              stale={!!error} refresh={refresh} /> : <dl className={styles.infoGrid}>
               {rowsForSection(snapshot, section, readAt).map((row) => <div key={row.label} className={row.wide ? styles.wide : undefined}>
                 <dt>{row.label}</dt>
                 <dd>{row.value || '未报告'}</dd>
               </div>)}
-            </dl>
+            </dl>}
           </div>
           <footer className={styles.updated}><span className={styles.liveDot} aria-hidden="true" />最近读取 <time dateTime={new Date(readAt).toISOString()}>{formatTime(readAt)}</time></footer>
         </div>
@@ -166,7 +169,7 @@ function MetricIcon({ kind }: { kind: 'system' | 'processor' | 'memory' | 'stora
 
 interface InfoRow { label: string; value: string; wide?: boolean }
 
-function rowsForSection(snapshot: SystemSnapshot, section: SectionId, readAt: number): InfoRow[] {
+function rowsForSection(snapshot: SystemSnapshot, section: Exclude<SectionId, 'adapters'>, readAt: number): InfoRow[] {
   const memoryUsed = Math.max(0, snapshot.totalMemoryBytes - snapshot.availableMemoryBytes);
   switch (section) {
     case 'device': return [
@@ -179,7 +182,7 @@ function rowsForSection(snapshot: SystemSnapshot, section: SectionId, readAt: nu
       { label: '系统安装日期', value: formatUnixDate(snapshot.installUnixSeconds) },
       { label: '本次启动时间', value: formatDateTime(readAt - snapshot.uptimeMilliseconds) },
       { label: '持续运行', value: formatUptime(snapshot.uptimeMilliseconds) },
-      { label: '数据权限', value: '本机只读' },
+      { label: '数据权限', value: snapshot.canConfigureIpv4 ? '本机读取 · 修改 IPv4 需授权' : '本机只读' },
     ];
     case 'processor': return [
       { label: '处理器型号', value: snapshot.processorName, wide: true },

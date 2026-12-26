@@ -319,6 +319,7 @@ if (nativeBridge) {
     if (message.type.startsWith('ask.') ||
         message.type.startsWith('shortcuts.') ||
         message.type.startsWith('system.snapshot.') ||
+        message.type.startsWith('system.ipv4.apply.') ||
         message.type.startsWith('database.') ||
         message.type.startsWith('image.') ||
         message.type.startsWith('software.') ||

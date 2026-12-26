@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstring>
 #include <iterator>
 #include <limits>
@@ -16,6 +17,8 @@
 #include "Milo/CharacterImage.h"
 #include "Milo/DatabaseService.h"
 #include "Milo/ImageService.h"
+#include "Milo/Ipv4Configuration.h"
+#include "Milo/NetworkAdapters.h"
 #include "Milo/SystemService.h"
 #include "Milo/ToolService.h"
 #include "Milo/Utils.h"
@@ -584,7 +587,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.4.0";
+    const std::string marker = "CuteYiyiDesktopPet 1.5.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 
@@ -1199,12 +1202,21 @@ void Application::HandleWebMessage(WebViewWindow& source,
         return;
       }
       try {
+        if (source.Kind() != WindowKind::Dashboard || quitting_)
+          throw std::runtime_error("请在系统中心查看本机信息。");
+        auto snapshot = SystemSnapshotToJson(QuerySystemSnapshot());
+        try {
+          snapshot["networkAdapters"] = QueryNetworkAdapters();
+          snapshot["canConfigureIpv4"] = ipv4::SupportsEditing();
+        } catch (const std::exception&) {
+          snapshot["canConfigureIpv4"] = false;
+          snapshot["networkAdaptersError"] = "未能读取网卡信息，请刷新后重试。";
+        }
         source.PostJson(
             nlohmann::json{{"type", "system.snapshot.result"},
                            {"payload",
                             {{"requestId", requestId},
-                             {"snapshot", SystemSnapshotToJson(
-                                              QuerySystemSnapshot())}}}}
+                             {"snapshot", std::move(snapshot)}}}}
                 .dump());
       } catch (const std::exception& error) {
         source.PostJson(
@@ -1213,6 +1225,47 @@ void Application::HandleWebMessage(WebViewWindow& source,
                             {{"requestId", requestId},
                              {"message", error.what()}}}}
                 .dump());
+      }
+      return;
+    }
+    if (type == "system.ipv4.apply") {
+      std::string requestId;
+      if (!TryReadJsonString(payload, "requestId", &requestId) ||
+          requestId.empty() || requestId.size() > 80) return;
+      const HWND window = source.Handle();
+      const auto reply = [requestId, type](bool ok, const std::string& text) {
+        return nlohmann::json{{"type", type + (ok ? ".result" : ".error")},
+            {"payload", {{"requestId", requestId}, {"message", text}}}}.dump();
+      };
+      if (source.Kind() != WindowKind::Dashboard || quitting_ ||
+          !IsWindowVisible(window) || IsIconic(window) || rawMessage.size() > 16384 ||
+          !payload.contains("confirmed") || payload.at("confirmed") != true) {
+        source.PostJson(reply(false, "请在工作台核对并确认 IPv4 设置。"));
+        return;
+      }
+      DrainIpv4Change();
+      if (ipv4Change_.valid()) {
+        source.PostJson(reply(false, "已有网卡配置正在应用，请稍候。"));
+        return;
+      }
+      try {
+        ipv4Window_ = window;
+        ipv4Change_ = std::async(std::launch::async, [window, payload, reply]() {
+          const HRESULT status = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+          if (FAILED(status)) return reply(false, "无法初始化 Windows 授权。");
+          std::string result;
+          try {
+            result = reply(true, ipv4::ApplyWithConsent(payload, window));
+          } catch (const std::runtime_error& e) {
+            result = reply(false, e.what());
+          } catch (...) {
+            result = reply(false, "网卡配置请求无效，请刷新并核对实际设置。");
+          }
+          CoUninitialize();
+          return result;
+        });
+      } catch (...) {
+        source.PostJson(reply(false, "无法启动网卡配置任务。"));
       }
       return;
     }
@@ -1830,8 +1883,17 @@ void Application::DrainSoftwareScan() {
   }
 }
 
+void Application::DrainIpv4Change() {
+  if (!ipv4Change_.valid() ||
+      ipv4Change_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+  const auto response = ipv4Change_.get();
+  if (!quitting_ && dashboardWindow_ && dashboardWindow_->Handle() == ipv4Window_)
+    dashboardWindow_->PostJson(response);
+}
+
 void Application::HandleTimer() {
   try {
+    DrainIpv4Change();
     DrainSoftwareScan();
     // TakeDue atomically claims occurrences before any UI or audio side effect.
     const std::vector<Reminder> due =

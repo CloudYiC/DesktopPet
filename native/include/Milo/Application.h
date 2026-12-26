@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include <memory>
+#include <future>
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -112,6 +113,7 @@ class Application final {
                          const std::string& planToken = std::string());
   void CancelSoftwareScan(bool waitForWorker = false);
   void DrainSoftwareScan();
+  void DrainIpv4Change();
   bool IsDashboardOnDesktop() const;
   void SetPetHiddenByUser(bool hidden);
   void OpenWorkspaceDestination(const std::string& destination,
@@ -141,6 +143,8 @@ class Application final {
   std::string softwareScanRequestId_;
   std::string softwareScanRequestType_;
   HWND softwareScanWindow_{};
+  std::future<std::string> ipv4Change_;
+  HWND ipv4Window_{};
   /// Owns the bounded asynchronous Winsock session used by Network Debugger.
   NetworkDebugService networkDebugService_;
   /// Desktop-only sessions; each service owns its worker and bounded queues.

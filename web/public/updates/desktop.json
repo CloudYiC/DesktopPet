@@ -1,21 +1,21 @@
 {
-  "latestVersion": "1.4.0",
+  "latestVersion": "1.5.0",
   "minimumVersion": "0.11.1",
   "mandatory": false,
-  "title": "云依助手 v1.4.0",
+  "title": "云依助手 v1.5.0",
   "releaseNotes": "",
-  "publishedAt": "2026-12-25T14:59:09Z",
+  "publishedAt": "2026-12-26T14:12:44Z",
   "pageUrl": "https://github.com/CloudYiC/DesktopPet/releases",
   "packages": {
     "windows-amd64": {
-      "url": "https://media.githubusercontent.com/media/CloudYiC/DesktopPet/main/out/dist/CloudYiAssistant-Setup-1.4.0.exe",
-      "sha256": "BF99214BCAD9C32062CF1AF02F4FD9670C2B22C60A73628B95DCA39C91589436",
-      "size": 238194391,
+      "url": "https://media.githubusercontent.com/media/CloudYiC/DesktopPet/main/out/dist/CloudYiAssistant-Setup-1.5.0.exe",
+      "sha256": "BB3879E24ABC44AB92DF5E05955C48D744539560E38F9DE08C760E3611ADF256",
+      "size": 238250127,
       "installerType": "exe",
       "installArgs": []
     }
   },
   "downloads": {
-    "windows-amd64": "https://media.githubusercontent.com/media/CloudYiC/DesktopPet/main/out/dist/CloudYiAssistant-Setup-1.4.0.exe"
+    "windows-amd64": "https://media.githubusercontent.com/media/CloudYiC/DesktopPet/main/out/dist/CloudYiAssistant-Setup-1.5.0.exe"
   }
 }

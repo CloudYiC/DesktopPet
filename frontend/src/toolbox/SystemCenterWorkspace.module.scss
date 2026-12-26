@@ -5,7 +5,7 @@ $deep: var(--theme-primary-deep, #116d69);
 $paper: #fffefb;
 $line: #e1e7ee;
 
-.workspace { display: flex; min-width: 0; flex-direction: column; gap: 14px; color: $ink; font-size: .875rem; }
+.workspace { display: flex; min-width: 0; flex-direction: column; gap: 14px; color: $ink; font-size: .875rem; container: system-center / inline-size; }
 .workspace button { font: inherit; cursor: pointer; }
 .workspace button:disabled { cursor: default; opacity: .6; }
 .workspace button:focus-visible, .panel:focus-visible { outline: 2px solid $teal; outline-offset: 3px; }
@@ -31,7 +31,7 @@ $line: #e1e7ee;
 .progress::before { display: block; height: 6px; border-radius: 5px; background: var(--metric-soft); content: ''; }
 .progress > i { display: block; position: relative; top: -6px; height: 6px; border-radius: 5px; background: var(--metric-color); }
 .details { min-width: 0; overflow: clip; border: 1px solid $line; border-radius: 12px; background: $paper; box-shadow: 0 5px 16px #24354a04; }
-.tabs { display: flex; min-width: 0; align-items: stretch; gap: 8px; padding: 0 16px; border-bottom: 1px solid $line; background: #f2f5f8; }
+.tabs { display: flex; min-width: 0; align-items: stretch; gap: 8px; padding: 0 16px; border-bottom: 1px solid $line; background: #f2f5f8; flex-wrap: wrap; }
 .tabs > button { min-height: 48px; padding: 11px 14px; border: 0; border-bottom: 3px solid transparent; color: $muted; background: transparent; font-weight: 600; }
 .tabs > button:hover { color: $deep; background: #e9f2f3; }
 .tabs > button[aria-selected='true'] { color: $deep; border-bottom-color: $teal; background: #e6f2f0; }
@@ -55,16 +55,16 @@ $line: #e1e7ee;
   .tabs { gap: 3px; padding: 0 10px; }
   .tabs > button { padding: 11px 10px; }
 }
-@media (max-width: 900px) {
+@container system-center (max-width: 720px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric > strong { margin-top: 8px; }
-  .tabs { flex-wrap: wrap; gap: 0; padding: 0; }
-  .tabs > button { flex: 1 0 45%; }
+  .tabs { gap: 0; padding: 0; }
+  .tabs > button { flex: 1 0 auto; min-height: 40px; padding: 7px 9px; }
   .infoGrid { grid-template-columns: minmax(0, 1fr); }
   .wide { grid-column: auto; }
   .panel { padding: 5px 15px; }
 }
-@media (max-width: 630px) {
+@container system-center (max-width: 490px) {
   .topbar { flex-wrap: wrap; gap: 8px; }
   .refresh { margin-left: auto; }
   .metrics { grid-template-columns: minmax(0, 1fr); }

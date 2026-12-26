@@ -132,6 +132,9 @@ export interface SystemSnapshot {
   timeZone: string;
   localeName: string;
   activeNetworkAdapters: number;
+  networkAdapters?: import('./bridge/networkAdapters').NetworkAdapter[];
+  networkAdaptersError?: string;
+  canConfigureIpv4?: boolean;
   primaryNetworkAdapter: string;
   primaryIpv4: string;
   batteryPercent: number;

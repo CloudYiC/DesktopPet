@@ -127,6 +127,9 @@ add_executable(MiloDesktopPet WIN32
   src/CharacterImage.cpp
   src/DatabaseService.cpp
   src/ImageService.cpp
+  src/Ipv4Configuration.cpp
+  src/Ipv4Windows.cpp
+  src/NetworkAdapters.cpp
   src/NetworkDebugService.cpp
   src/ReminderStore.cpp
   src/SoftwareService.cpp
@@ -198,6 +201,19 @@ set_property(TARGET MiloDesktopPet PROPERTY
 )
 
 if(BUILD_TESTING)
+  add_executable(MiloNetworkAdaptersTests tests/NetworkAdaptersTests.cpp src/NetworkAdapters.cpp)
+  target_link_libraries(MiloNetworkAdaptersTests PRIVATE milo_json iphlpapi ws2_32 advapi32)
+  add_executable(MiloIpv4ConfigurationTests tests/Ipv4ConfigurationTests.cpp src/Ipv4Configuration.cpp)
+  target_link_libraries(MiloIpv4ConfigurationTests PRIVATE milo_json)
+  foreach(target MiloNetworkAdaptersTests MiloIpv4ConfigurationTests)
+    target_include_directories(${target} PRIVATE include)
+    target_compile_definitions(${target} PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+    if(MSVC)
+      target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+    endif()
+    add_test(NAME ${target} COMMAND ${target})
+  endforeach()
+
   # Pure policy checks need no windows, real reminders or installed app state.
   add_executable(MiloPetBehaviorTests tests/PetBehaviorTests.c)
   target_link_libraries(MiloPetBehaviorTests PRIVATE cloudyi_core_c)
