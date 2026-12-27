@@ -1,36 +1,21 @@
 @use '../../../shared/tool-workspace/toolPalette' as p;
 
 .panel { min-width: 0; min-height: 0; }
-.actions {
-  display: flex;
+button.toggle {
+  display: inline-flex;
+  margin-left: auto;
   align-items: center;
-  flex-wrap: wrap;
   gap: 6px;
-  button {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    min-height: 30px;
-    padding: 3px 10px;
-    border-radius: 7px;
-    border: 1px solid p.$line;
-    background: p.$paper;
-    color: p.$deep;
-    font: inherit;
-    font-size: .8125rem;
-    cursor: pointer;
-    white-space: nowrap;
-    &:disabled { opacity: .55; cursor: default; }
-    &:hover:not(:disabled), &[aria-expanded='true'] { border-color: currentColor; }
-    span { font-size: .75rem; color: p.$muted; }
-  }
-  .toggle {
-    background: p.$violet-soft;
-    color: p.$violet;
-    font-weight: 650;
-    border-color: color-mix(in srgb, p.$violet 25%, p.$line);
-  }
-}
-@container packet-shell (max-width: 740px) {
-  .actions button { padding-inline: 7px; span { display: none; } }
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, p.$violet 25%, p.$line);
+  background: p.$violet-soft;
+  color: p.$violet;
+  font: inherit;
+  font-weight: 650;
+  font-size: .8125rem;
+  cursor: pointer;
+  white-space: nowrap;
+  &:hover, &[aria-expanded='true'] { border-color: currentColor; }
 }

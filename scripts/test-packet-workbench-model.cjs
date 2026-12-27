@@ -34,8 +34,35 @@ function loadTypeScript(relativePath) {
 
 const model = loadTypeScript('shared/packet-inspector/workbenchModel.ts');
 const parser = loadTypeScript('shared/packet-inspector/packetParser.ts');
-const normalized = parser.normalizeHexInput(model.UDP_SAMPLE);
+const { UDP_HEX } = require('./packet-fixture.cjs');
+const normalized = parser.normalizeHexInput(UDP_HEX);
 const sample = parser.inspectPacket(normalized.bytes, 'auto');
+
+test('a mismatched IP version is never presented as a parsed IP header', () => {
+  const serial = [0xfe, 1, 0, 0x4a, ...Array(47).fill(0)];
+  for (const mode of ['ipv4', 'ipv6']) {
+    const result = parser.inspectPacket(serial, model.resolvePacketMode(mode, serial));
+    assert.deepEqual(result.layers.map(layer => layer.id), ['raw']);
+    assert.deepEqual(result.bytes, serial);
+  }
+  assert.equal(model.resolvePacketMode('ipv4', sample.bytes), 'raw');
+  assert.equal(model.resolvePacketMode('ipv4', sample.bytes.slice(14)), 'ipv4');
+  assert.equal(model.resolvePacketMode('ipv6', [0x60, 0]), 'ipv6');
+  for (const mode of ['auto', 'raw', 'ethernet', 'tcp', 'udp']) {
+    assert.equal(model.resolvePacketMode(mode, serial), mode);
+  }
+});
+
+test('ASCII keeps one cell per byte, including spaces and non-printable placeholders', () => {
+  assert.equal([0, 31, 32, 65, 126, 127, 153, 254].map(model.asciiCell).join(''), '·· A~···');
+  assert.equal([0x78, 0x99, 0x72, 0x77, 0x47, 0x2a, 0x5e].map(model.asciiCell).join(''), 'x·rwG*^');
+});
+
+test('Wireshark dump offsets and ASCII columns still work without a sample button', () => {
+  const dump = UDP_HEX.match(/(?:[0-9A-F]{2} ?){1,16}/g).map((line, i) =>
+    (i * 16).toString(16).padStart(4, '0') + '  ' + line.trim() + '  ....').join('\n');
+  assert.deepEqual(parser.normalizeHexInput(dump).bytes, normalized.bytes);
+});
 
 function customField(overrides = {}) {
   return {

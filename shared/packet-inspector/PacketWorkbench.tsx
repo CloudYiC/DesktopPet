@@ -3,8 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { inspectPacket, normalizeHexInput, type PacketAnalysis, type PacketMode, type PacketField } from './packetParser';
 import {
-  CUSTOM_FIELDS_KEY, MODE_OPTIONS, ROW_HEIGHT, UDP_SAMPLE, fieldLabel, fieldLengthError, fieldValue, hexBytes, hexOffset,
-  initialSelection, integerValue, isPayload, layerAt, layerLabel, layerTone, parseOffset, rangeInPacket,
+  CUSTOM_FIELDS_KEY, MODE_OPTIONS, ROW_HEIGHT, asciiCell, fieldLabel, fieldLengthError, fieldValue, hexBytes, hexOffset,
+  initialSelection, resolvePacketMode, isPayload, layerAt, layerLabel, layerTone, parseOffset, rangeInPacket,
   rangeText, readCustomFields, type ByteRange, type CustomField, type CustomFieldType,
 } from './workbenchModel';
 import styles from './PacketWorkbench.module.scss';
@@ -30,45 +30,41 @@ export interface PacketWorkbenchProps {
   companion?: {
     open: boolean;
     expanded: boolean;
-    actions(snapshot: PacketSnapshot): ReactNode;
-    panel: ReactNode;
+    actions: ReactNode;
+    panel(snapshot: PacketSnapshot): ReactNode;
   };
 }
 
 const EMPTY_ANALYSIS: PacketAnalysis = {
   mode: 'raw', byteCount: 0, bytes: [], protocol: '', confidence: 'low', layers: [], fields: [], warnings: [],
 };
-const SAMPLE_INPUT = hexBytes(normalizeHexInput(UDP_SAMPLE).bytes);
+const EMPTY_SELECTION = initialSelection(EMPTY_ANALYSIS);
+const ASCII_HELP = '逐字节显示可打印的 ASCII 字符，· 代表不可打印或非 ASCII 字节。';
 
 /** One selection model drives protocol navigation, bytes and both field tabs. */
 export function PacketWorkbench({ title = '十六进制报文分析器', onBack, backHref, analyze, companion }: PacketWorkbenchProps) {
-  const initial = useMemo(() => inspectPacket(normalizeHexInput(UDP_SAMPLE).bytes, 'auto'), []);
-  const first = useMemo(() => initialSelection(initial), [initial]);
-  const [input, setInput] = useState(SAMPLE_INPUT);
+  const [input, setInput] = useState('');
   const [mode, setMode] = useState<PacketMode>('auto');
-  const [analysis, setAnalysis] = useState(initial);
-  const [analyzedInput, setAnalyzedInput] = useState(SAMPLE_INPUT);
-  const [analyzedMode, setAnalyzedMode] = useState<PacketMode>('auto');
+  const [analysis, setAnalysis] = useState(EMPTY_ANALYSIS);
   const [inputClosed, setInputClosed] = useState(false);
   const [compactClosed, setCompactClosed] = useState<boolean>();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const { toast, notify, dismiss } = useActionToast();
-  const [inputHint, setInputHint] = useState('');
   const [analysisWarning, setAnalysisWarning] = useState('');
   const [selectionError, setSelectionError] = useState('');
   const [storageError, setStorageError] = useState('');
-  const [range, setRange] = useState<ByteRange>(first.range);
-  const [selectedKey, setSelectedKey] = useState(first.key);
-  const [activeLayer, setActiveLayer] = useState(first.layer);
-  const [tab, setTab] = useState<'standard' | 'numbers' | 'custom'>('standard');
+  const [range, setRange] = useState<ByteRange>(EMPTY_SELECTION.range);
+  const [selectedKey, setSelectedKey] = useState(EMPTY_SELECTION.key);
+  const [activeLayer, setActiveLayer] = useState(EMPTY_SELECTION.layer);
+  const [tab, setTab] = useState<'standard' | 'numbers' | 'custom'>('numbers');
   const [valueError, setValueError] = useState('');
-  const [offsetInput, setOffsetInput] = useState(hexOffset(first.range.offset));
+  const [offsetInput, setOffsetInput] = useState('');
   const [locateError, setLocateError] = useState('');
   const [columnChoice, setColumnChoice] = useState<'auto' | '8' | '16' | '32'>('auto');
   const [byteViewportWidth, setByteViewportWidth] = useState(0);
-  const autoColumns = byteViewportWidth >= 612 ? 16 : 8;
+  const [showAscii, setShowAscii] = useState(true);
+  const autoColumns = byteViewportWidth >= (showAscii ? 612 : 472) ? 16 : 8;
   const columns = columnChoice === 'auto' ? autoColumns : Number(columnChoice);
   const [viewport, setViewport] = useState({ top: 0, height: 256 });
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
@@ -76,8 +72,8 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const [editorRevision, setEditorRevision] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
-  const [draftOffset, setDraftOffset] = useState('34');
-  const [draftLength, setDraftLength] = useState('2');
+  const [draftOffset, setDraftOffset] = useState('0');
+  const [draftLength, setDraftLength] = useState('1');
   const [draftType, setDraftType] = useState<CustomFieldType>('uint');
   const [draftEndian, setDraftEndian] = useState<'big' | 'little'>('big');
   const [customError, setCustomError] = useState('');
@@ -86,14 +82,16 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const scrollerRef = useRef<HTMLDivElement>(null);
   const fieldScrollerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLFormElement>(null);
-  const selectionAnchor = useRef(first.range.offset);
+  const selectionAnchor = useRef(0);
+  const userSelected = useRef(false);
   const generation = useRef(0);
   const selectionRevision = useRef(0);
   const previousByteLayout = useRef<{ columns: number; width: number; height: number } | null>(null);
   const ids = useId();
-  const dirty = input !== analyzedInput || mode !== analyzedMode;
+  const hasPacket = analysis.bytes.length > 0;
+  const showLayers = analysis.layers.some(layer => !isPayload(layer));
   const docked = !!companion?.open;
-  const collapsed = docked ? compactClosed ?? (!dirty && !!input) : inputClosed;
+  const collapsed = docked ? compactClosed ?? hasPacket : inputClosed;
   const setCollapsed = docked ? setCompactClosed : setInputClosed;
 
   useEffect(() => {
@@ -102,12 +100,12 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
 
   // Reveal the reading on short windows without moving the byte grid's own scroll position.
   useEffect(() => {
-    if (tab !== 'numbers' || dirty || busy || !range.length || range.length > 8) return;
+    if (tab !== 'numbers' || busy || !range.length || range.length > 8) return;
     const table = fieldScrollerRef.current?.querySelector('table');
     if (table && table.getBoundingClientRect().bottom > window.innerHeight) {
       table.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-  }, [range, tab, dirty, busy]);
+  }, [range, tab, busy]);
 
   const inputStatus = useMemo(() => {
     if (!input.trim()) return { normalized: null, error: '' };
@@ -139,7 +137,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     const element = scrollerRef.current;
     const previous = previousByteLayout.current;
     previousByteLayout.current = { columns, width: byteViewportWidth, height: viewport.height };
-    if (!element || !previous || previous.width === 0
+    if (!element || !userSelected.current || !previous || previous.width === 0
       || (previous.columns === columns && previous.width === byteViewportWidth && previous.height === viewport.height)) return;
     const top = Math.floor(range.offset / columns) * ROW_HEIGHT;
     if (top < element.scrollTop || top + ROW_HEIGHT * 2 > element.scrollTop + element.clientHeight) {
@@ -170,6 +168,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
 
   const selectRange = (next: ByteRange, key: string, owner?: string, scroll = true, anchor = true) => {
     if (!rangeInPacket(next, analysis.bytes.length)) return;
+    userSelected.current = true;
     selectionRevision.current += 1;
     setRange(next);
     setSelectedKey(key);
@@ -184,6 +183,9 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   };
 
   const resetSelection = (result: PacketAnalysis) => {
+    // Adding the protocol sidebar can change the column count after analysis.
+    // Keep byte zero in view until the user explicitly navigates to another range.
+    userSelected.current = false;
     selectionRevision.current += 1;
     setSelectionError('');
     const next = initialSelection(result);
@@ -191,85 +193,55 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     setSelectedKey(next.key);
     setActiveLayer(next.layer);
     setValueError('');
-    if (tab !== 'custom') setTab(result.bytes.length && result.layers.every(isPayload) ? 'numbers' : 'standard');
+    if (tab !== 'custom') setTab(result.layers.every(isPayload) ? 'numbers' : 'standard');
     selectionAnchor.current = next.range.offset;
     setOffsetInput(result.bytes.length ? hexOffset(next.range.offset) : '');
     setLocateError('');
     setEditorOpen(false);
-    scrollerRef.current?.scrollTo({ top: 0 });
+    scrollerRef.current?.scrollTo({ top: 0, left: 0 });
     setViewport((current) => ({ ...current, top: 0 }));
   };
 
-  useEffect(() => {
-    if (!analyze) return;
-    const request = ++generation.current;
-    const selectionAtStart = selectionRevision.current;
-    const normalized = normalizeHexInput(UDP_SAMPLE);
-    // The initial example uses the same host parser as subsequent analyses.
-    // A late response must never replace a user's edited source or selection.
-    let active = true;
-    void analyze(normalized.hex, normalized.bytes, 'auto').then((result) => {
-      if (!active || request !== generation.current || selectionAtStart !== selectionRevision.current) return;
-      setAnalysis(result);
-      resetSelection(result);
-    }).catch(() => { /* The synchronously rendered fallback remains usable. */ });
-    return () => { active = false; };
-  }, [analyze]);
-
-  const changeInput = (value: string) => {
-    // Discard a pending native response when its source has already changed.
+  // Discard both the displayed frame and any in-flight native result on edits.
+  const invalidate = () => {
     generation.current += 1;
     setBusy(false);
-    setInput(value);
-    setError('');
-    setInputHint('');
+    setAnalysisWarning('');
+    setAnalysis(EMPTY_ANALYSIS);
+    resetSelection(EMPTY_ANALYSIS);
     dismiss();
   };
 
   const runAnalysis = async () => {
+    const normalized = inputStatus.normalized;
     if (busy) return;
+    if (!normalized) { setCollapsed(false); return; }
     const request = ++generation.current;
-    const source = input;
-    const requestedMode = mode;
-    let normalized;
-    try { normalized = normalizeHexInput(source); }
-    catch (e) { setError(e instanceof Error ? e.message : '请检查报文。'); setCollapsed(false); return; }
+    const requestedMode = resolvePacketMode(mode, normalized.bytes);
+    const mismatch = requestedMode !== mode;
     setBusy(true);
-    setError('');
-    setInputHint('');
-    setAnalysisWarning('');
-    let result = inspectPacket(normalized.bytes, requestedMode);
+    let result: PacketAnalysis;
+    let warning = mismatch
+      ? `首字节 ${hexBytes(normalized.bytes.slice(0, 1))} 不符合 ${mode === 'ipv4' ? 'IPv4' : 'IPv6'} 版本号，已按原始字节显示。` : '';
     try {
-      if (analyze) result = await analyze(normalized.hex, normalized.bytes, requestedMode);
+      result = analyze ? await analyze(normalized.hex, normalized.bytes, requestedMode)
+        : inspectPacket(normalized.bytes, requestedMode);
     } catch {
-      if (request === generation.current) setAnalysisWarning('解析暂不可用，已显示备用解析结果。');
+      result = inspectPacket(normalized.bytes, requestedMode);
+      if (!warning) warning = '已使用本地备用解析器。';
     }
     if (request !== generation.current) return;
+    setAnalysisWarning(warning);
     setAnalysis(result);
-    setAnalyzedInput(source);
-    setAnalyzedMode(requestedMode);
     resetSelection(result);
     setBusy(false);
   };
 
   const clearInput = () => {
-    changeInput('');
-    setAnalysisWarning('');
-    setAnalyzedInput('');
-    setAnalyzedMode(mode);
-    setAnalysis(EMPTY_ANALYSIS);
-    resetSelection(EMPTY_ANALYSIS);
+    setInput('');
+    invalidate();
     setCollapsed(false);
     inputRef.current?.focus({ preventScroll: true });
-  };
-
-  const pasteInput = async () => {
-    setCollapsed(false);
-    try { changeInput(await navigator.clipboard.readText()); }
-    catch {
-      setInputHint('无法直接读取剪贴板，请在报文输入框按 Ctrl+V 粘贴。');
-      inputRef.current?.focus({ preventScroll: true });
-    }
   };
 
   const copySelection = async () => {
@@ -355,7 +327,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
 
   const validRange = rangeInPacket(range, analysis.bytes.length);
   const draftRange = { offset: Number(draftOffset), length: Number(draftLength) };
-  const draftPreview = editorOpen && !dirty && !busy && numericType(draftType)
+  const draftPreview = editorOpen && !busy && numericType(draftType)
     && /^\d+$/.test(draftOffset) && /^\d+$/.test(draftLength)
     && rangeInPacket(draftRange, analysis.bytes.length) && !fieldLengthError(draftType, draftRange.length)
     ? fieldValue({ ...draftRange, id: '', name: '', type: draftType, endian: draftEndian }, analysis.bytes) : '';
@@ -363,14 +335,10 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
   const selectedCustom = selectedKey.startsWith('custom:') ? customFields.find((field) => selectedKey === `custom:${field.id}`) : undefined;
   const selectedField = analysis.fields.find((field, index) => selectedKey === `field:${index}`)
     ?? (selectedKey === 'bytes' ? analysis.fields.find((field) => range.offset >= field.offset && range.offset + range.length <= field.offset + field.length) : undefined);
-  const currentLayer = analysis.layers.find((layer) => layer.id === activeLayer);
   const currentFields = analysis.fields.map((field, index) => ({ field, key: `field:${index}` }))
     .filter(({ field }) => field.layer === activeLayer);
-  const unknownLayers = analysis.layers.filter(isPayload);
-  const payloadBytes = unknownLayers.reduce((count, layer) => count + layer.length, 0);
-  const headerBytes = analysis.layers.filter((layer) => !isPayload(layer)).reduce((count, layer) => count + layer.length, 0);
   const warnings = analysis.warnings.filter((warning) => !['unknown-payload', 'raw-data'].includes(warning.code));
-  const selectedDescription = selectedCustom ? `自定义 · ${selectedCustom.name}` : selectedField
+  const selectedDescription = selectedCustom ? `自定义 · ${selectedCustom.name}` : !showLayers ? '原始字节' : selectedField
     ? `${analysis.layers.find((layer) => layer.id === selectedField.layer)?.name ?? selectedField.layer} · ${fieldLabel(selectedField)}`
     : validRange ? (layerAt(analysis, range) ? layerLabel(layerAt(analysis, range)!) : '跨层选区') : '尚未选择';
   const rows = Math.ceil(analysis.bytes.length / columns);
@@ -395,7 +363,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
     <section className={styles.shell} aria-label={title} data-docked={docked} data-expanded={companion?.expanded}>
       <div className={styles.navigation}>
         <ToolWorkspaceHeader title={title} onBack={onBack} backHref={backHref} />
-        {companion?.actions({ bytes: analysis.bytes, selection: validRange ? range : null, description: selectedDescription, pending: dirty || busy })}
+        {companion?.actions}
       </div>
       <div className={styles.split}>
       <div className={styles.workspace} data-input-collapsed={collapsed} data-docked={docked}
@@ -406,43 +374,34 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
         <header className={styles.inputHeading}>
           <h3>报文输入</h3>
           <div className={styles.inputActions}>
-            <button type="button" onClick={() => void pasteInput()}>粘贴</button>
-            <button type="button" onClick={() => { changeInput(SAMPLE_INPUT); setMode('auto'); setCollapsed(false); if (inputRef.current) inputRef.current.scrollTop = 0; }}>载入示例</button>
-            <button type="button" onClick={clearInput}>清空</button>
-            <button type="button" aria-expanded={!collapsed} aria-controls={`${ids}-input`} onClick={() => setCollapsed(!collapsed)}>{collapsed ? '展开 ⌄' : '收起 ⌃'}</button>
+            {showLayers && docked && <button type="button" className={styles.detailsToggle} aria-expanded={detailsOpen} aria-controls={`${ids}-layers`}
+              onClick={() => setDetailsOpen(!detailsOpen)}>{detailsOpen ? '隐藏分层' : '协议分层'}</button>}
+            <button type="button" onClick={clearInput} disabled={!input}>清空</button>
+            <button type="button" className={styles.collapseButton} aria-expanded={!collapsed} aria-controls={`${ids}-input`} onClick={() => setCollapsed(!collapsed)}>
+              {collapsed ? '展开' : '收起'}
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d={collapsed ? 'M3 6l5 5 5-5' : 'M3 10l5-5 5 5'} />
+              </svg>
+            </button>
           </div>
         </header>
         <div id={`${ids}-input`} className={styles.inputBody} hidden={collapsed}>
           <textarea ref={inputRef} aria-label="十六进制报文" spellCheck={false} value={input} rows={3}
-            placeholder="粘贴 Hex 字节或 Wireshark 转储…" onChange={(event) => changeInput(event.target.value)} />
+            placeholder="在此输入或粘贴十六进制报文（Ctrl+V）" onChange={(event) => { setInput(event.target.value); invalidate(); }} />
         </div>
         <div className={styles.analysisControls}>
           <label>解析起点<select aria-label="解析起点" value={mode} title={MODE_OPTIONS.find((item) => item.value === mode)?.hint}
-            onChange={(event) => { generation.current += 1; setBusy(false); setMode(event.target.value as PacketMode); setError(''); }}>
+            onChange={(event) => { setMode(event.target.value as PacketMode); invalidate(); }}>
             {MODE_OPTIONS.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}
           </select></label>
-          <div className={styles.inputFacts}><span>{inputStatus.normalized?.format ?? 'Hex / Wireshark 转储'}</span><strong>{inputStatus.normalized?.bytes.length ?? 0} 字节</strong></div>
-          {dirty && <span className={styles.pendingBadge}>待重新分析</span>}
           <button className={styles.primaryButton} type="button" disabled={busy || !inputStatus.normalized} onClick={() => void runAnalysis()}>{busy ? '分析中…' : '分析报文'}<kbd>Ctrl Enter</kbd></button>
         </div>
-        {(error || inputStatus.error) && <p className={styles.inputError} role="alert">{error || inputStatus.error}</p>}
-        {inputHint && <p className={styles.pasteFallback} role="alert">{inputHint}</p>}
+        {inputStatus.error && <p className={styles.inputError} role="alert">{inputStatus.error}</p>}
+        {analysisWarning && <p className={styles.analysisWarning} role="status">{analysisWarning}</p>}
       </section>
 
-      <div className={styles.protocolSummary}>
-        <nav className={styles.protocolPath} aria-label="识别路径">
-          {analysis.layers.length ? analysis.layers.map((layer, index) => <span key={`${layer.id}-${index}`}>
-            {index > 0 && <i aria-hidden="true">→</i>}<button type="button" onClick={() => { selectRange(layer, `layer:${index}`, layer.id); setTab('standard'); }}>{layerLabel(layer)}</button>
-          </span>) : <span>粘贴报文后开始分析</span>}
-        </nav>
-        {!!analysis.bytes.length && <span className={styles.summaryFacts}>首部 {headerBytes} B · 载荷 {payloadBytes} B{dirty ? ' · 当前显示上次结果' : ''}</span>}
-        {analysisWarning && <span className={styles.analysisWarning} role="status">{analysisWarning}</span>}
-        {docked && <button type="button" className={styles.detailsToggle} aria-expanded={detailsOpen} aria-controls={`${ids}-layers`}
-          onClick={() => setDetailsOpen(!detailsOpen)}>{detailsOpen ? '收起分层与选区' : '分层与选区'}</button>}
-      </div>
-
-      <div className={styles.inspectorGrid} data-testid="packet-inspector-grid" data-details={detailsOpen}>
-        <aside id={`${ids}-layers`} className={styles.layerPanel} data-testid="packet-layer-panel">
+      <div className={styles.inspectorGrid} data-testid="packet-inspector-grid" data-details={detailsOpen} data-layers={showLayers}>
+        {showLayers && <aside id={`${ids}-layers`} className={styles.layerPanel} data-testid="packet-layer-panel">
           <div className={styles.layerTreeArea}>
             <h3>协议分层</h3>
             <div className={styles.layerTree}>
@@ -451,7 +410,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                 style={{ '--layer-color': layerTone(layer).background, '--layer-accent': layerTone(layer).accent } as CSSProperties}>
                 <button type="button" className={styles.layerButton} aria-pressed={layer.id === activeLayer}
                   onClick={() => { selectRange(layer, `layer:${index}`, layer.id); setTab('standard'); }}>
-                  <i /><span><strong>{layerLabel(layer)}</strong><small>{rangeText(layer)}</small></span>
+                  <i /><span><strong>{layerLabel(layer)}</strong><small>{rangeText(layer).replace(' B', '\u00a0B')}</small></span>
                 </button>
                 {isPayload(layer) && <button type="button" className={styles.definePayload}
                   aria-label={`定义载荷字段：${rangeText(layer)}`} onClick={() => {
@@ -459,50 +418,32 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                   }}>定义载荷字段 <span aria-hidden="true">→</span></button>}
               </div>)}
             </div>
-            {!analysis.layers.length && <p className={styles.emptyState}>暂无协议层</p>}
             {!!warnings.length && <details className={styles.warningList}><summary>{warnings.length} 条解析提示</summary>
               {warnings.map((warning, index) => <p key={index}>{warning.message}<small>{hexOffset(warning.offset)}</small></p>)}
             </details>}
           </div>
-          <section className={styles.selectionDetails} aria-label="当前选区">
-            <h3 title="检查当前选中的原始字节范围；协议解析后的字段值请查看标准字段">当前选区</h3><span className={styles.selectionTag}>{selectedDescription}</span>
-            <code className={styles.selectedHex} title={hexBytes(selectedBytes.slice(0, 64))}>{hexBytes(selectedBytes.slice(0, 24)) || '—'}{selectedBytes.length > 24 ? ' …' : ''}</code>
-            <dl>
-              <div><dt title="所有偏移从输入报文的第 0 字节开始">起始偏移</dt><dd>{validRange ? `${hexOffset(range.offset)} / ${range.offset}` : '—'}</dd></div>
-              <div><dt>长度</dt><dd>{validRange ? range.length : 0} 字节</dd></div>
-              <div data-wide={range.length > 5}><dt title="按选中的完整原始字节解释；协议位字段值请查看标准字段">大端无符号</dt><dd>{integerValue(selectedBytes, 'big')}</dd></div>
-              <div data-wide={range.length > 5}><dt title="按选中的完整原始字节解释；协议位字段值请查看标准字段">小端无符号</dt><dd>{integerValue(selectedBytes, 'little')}</dd></div>
-            </dl>
-            {selectedBytes.length > 8 && <small>整数解释支持 1–8 字节</small>}
-            <div className={styles.selectionActions}>
-              <button type="button" disabled={!validRange} aria-label="复制选中字节" title="复制选中字节" onClick={() => void copySelection()}>复制字节</button>
-              <button type="button" disabled={!validRange} aria-label="将选区定义为字段" title="将选区定义为字段" className={styles.outlineButton} onClick={() => openEditor()}>定义为字段</button>
-            </div>
-            {selectionError && <p className={styles.inputError} role="alert">{selectionError}</p>}
-          </section>
-          {unknownLayers.length > 0 && <p className={styles.unknownNote}>ⓘ 未知载荷需按协议文档定义</p>}
-        </aside>
-
-        <PaneDivider name="packet" label="调整协议分层宽度" minLeft={190} minRight={490} />
+        </aside>}
+        {showLayers && <PaneDivider name="packet" label="调整协议分层宽度" minLeft={190} minRight={490} />}
         <div className={styles.resultPanels} data-testid="packet-result-panels">
           <section className={styles.bytePanel} data-testid="packet-byte-panel">
             <header className={styles.byteToolbar}>
-              <h3 title="按偏移检查 Hex 与 ASCII 原文，单击或 Shift 连选字节，与协议层和字段联动">字节视图</h3>
+              <h3 title="单击选择字节，按住 Shift 连选">字节视图</h3>
               <div className={styles.byteTools}>
-                <label>定位偏移<input aria-label="定位偏移" value={offsetInput} placeholder="0x0022" title="输入偏移后按 Enter 定位；十六进制请加 0x"
+                <label>定位偏移<input aria-label="定位偏移" disabled={!hasPacket} value={offsetInput} placeholder="0x0000" title="输入偏移后按 Enter 定位；十六进制请加 0x"
                   onChange={(event) => { setOffsetInput(event.target.value); setLocateError(''); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); locate(); } }} />
-                  <button type="button" aria-label="跳转到偏移" title="跳转到偏移" onClick={locate}>↵</button></label>
+                  <button type="button" disabled={!hasPacket} aria-label="跳转到偏移" title="跳转到偏移" onClick={locate}>↵</button></label>
                 <select aria-label="每行字节数" value={columnChoice} onChange={(event) => setColumnChoice(event.target.value as typeof columnChoice)}>
                   <option value="auto">自动（{autoColumns} 字节）</option><option value="8">8 字节 / 行</option><option value="16">16 字节 / 行</option><option value="32">32 字节 / 行</option>
                 </select>
+                <button className={styles.asciiToggle} type="button" aria-label="显示 ASCII 对照" aria-pressed={showAscii}
+                  title={ASCII_HELP} onClick={() => setShowAscii(!showAscii)}>ASCII</button>
               </div>
-              <div className={styles.legend}>{analysis.layers.map((layer, index) => <span key={`${layer.id}-${index}`}><i style={{ background: layerTone(layer).accent }} />{isPayload(layer) ? '载荷' : layer.name.replace(' II', '')}</span>)}</div>
               {locateError && <p className={styles.inputError} role="alert">{locateError}</p>}
             </header>
-            <div ref={scrollerRef} className={styles.hexScroller} role="region" aria-label="报文字节视图" tabIndex={0}
+            <div ref={scrollerRef} className={styles.hexScroller} data-ascii={showAscii} role="region" aria-label="报文字节视图" tabIndex={0}
               style={{ '--byte-columns': columns } as CSSProperties}
               onScroll={(event) => setViewport({ top: event.currentTarget.scrollTop, height: event.currentTarget.clientHeight })}>
-              <div className={styles.hexHeader}><b>偏移</b>{Array.from({ length: columns }, (_, i) => <i key={i}>{i.toString(16).toUpperCase().padStart(2, '0')}</i>)}<b>ASCII</b></div>
+              <div className={styles.hexHeader}><b>偏移</b>{Array.from({ length: columns }, (_, i) => <i key={i}>{i.toString(16).toUpperCase().padStart(2, '0')}</i>)}{showAscii && <b title={ASCII_HELP}>ASCII</b>}</div>
               <div className={styles.hexRows} style={{ height: rows * ROW_HEIGHT }}>
                 {rowIndexes.map((row) => {
                   const offset = row * columns;
@@ -526,26 +467,32 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                           requestAnimationFrame(() => scrollerRef.current?.querySelector<HTMLButtonElement>(`[data-byte-index="${next}"]`)?.focus({ preventScroll: true }));
                         }}>{byte.toString(16).toUpperCase().padStart(2, '0')}</button>;
                     })}
-                    <code className={styles.ascii}>{analysis.bytes.slice(offset, offset + columns).map((byte, column) => {
+                    {showAscii && <code className={styles.ascii} title={ASCII_HELP}>{analysis.bytes.slice(offset, offset + columns).map((byte, column) => {
                       const index = offset + column; const selected = index >= range.offset && index < range.offset + range.length;
-                      return <span key={column} data-selected={selected} style={{ background: colorForByte(index) }}>{byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : '·'}</span>;
-                    })}</code>
+                      const character = asciiCell(byte);
+                      return <span key={column} data-selected={selected} title={`${hexOffset(index)} · ${hexBytes([byte])} · ${character === '·' ? '无可打印 ASCII 字符' : byte === 32 ? '空格' : character}`}
+                        style={{ background: colorForByte(index) }}>{character}</span>;
+                    })}</code>}
                   </div>;
                 })}
               </div>
-              {!rows && <p className={styles.emptyState}>分析报文后，在这里查看字节和 ASCII 对照。</p>}
+              {!rows && <p className={styles.emptyState}>{busy ? '正在分析…' : '输入报文后，点击“分析报文”'}</p>}
             </div>
             <footer className={styles.byteFooter}>
-              <span>{validRange ? `已选 ${rangeText(range).replace(' B', ' 字节')}` : '尚未选择字节'}</span>
+              <span title={validRange ? `${selectedDescription} · 起始偏移 ${range.offset}（十进制）` : undefined}>
+                {validRange ? `已选 ${rangeText(range).replace(' B', ' 字节')}` : '单击选择 · Shift 连选'}
+              </span>
               <div role="group" aria-label="从选区起点选择长度" className={styles.widths}>
-                <span>选取长度</span>
+                <span>快捷选长</span>
                 {[1, 2, 4, 8].map(length => <button type="button" key={length} aria-label={`选择 ${length} 字节`}
                   title={`从当前起点选择 ${length} 字节${length === 4 ? '（Float）' : length === 8 ? '（Double）' : ''}`}
                   aria-pressed={validRange && range.length === length}
-                  disabled={dirty || busy || !validRange || range.offset + length > analysis.bytes.length}
+                  disabled={busy || !validRange || range.offset + length > analysis.bytes.length}
                   onClick={() => { selectRange({ offset: range.offset, length }, 'bytes'); showNumbers(); }}>{length} B</button>)}
               </div>
-              <span className={styles.shiftHint}>单击选择 · Shift 连选</span>
+              <button className={styles.copyBytes} type="button" disabled={!validRange || busy} aria-label="复制选中字节"
+                title="复制选中字节" onClick={() => void copySelection()}>复制字节</button>
+              {selectionError && <p className={styles.inputError} role="alert">{selectionError}</p>}
             </footer>
           </section>
 
@@ -553,16 +500,16 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
             <header className={styles.fieldToolbar}>
               <div className={styles.fieldTabs} role="tablist" aria-label="字段类型">
                 <button type="button" id={`${ids}-numbers-tab`} role="tab" aria-selected={tab === 'numbers'} aria-controls={`${ids}-fields`} onClick={showNumbers}>数值解读</button>
-                <button type="button" id={`${ids}-standard-tab`} role="tab" title="查看当前协议层已解析的字段及含义，例如 IP 地址、端口、版本和长度；点击可定位原始字节" aria-selected={tab === 'standard'} aria-controls={`${ids}-fields`} onClick={() => setTab('standard')}>标准字段</button>
+                {showLayers && <button type="button" id={`${ids}-standard-tab`} role="tab" title="查看当前协议层已解析的字段及含义，例如 IP 地址、端口、版本和长度；点击可定位原始字节" aria-selected={tab === 'standard'} aria-controls={`${ids}-fields`} onClick={() => setTab('standard')}>标准字段</button>}
                 <button type="button" id={`${ids}-custom-tab`} role="tab" aria-selected={tab === 'custom'} aria-controls={`${ids}-fields`} onClick={() => setTab('custom')}>自定义字段{customFields.length ? ` (${customFields.length})` : ''}</button>
               </div>
               {tab === 'standard' ? <label className={styles.layerFilter}>当前层：<select aria-label="当前协议层" value={activeLayer} disabled={!analysis.layers.length} onChange={(event) => {
                 const layer = analysis.layers.find((item) => item.id === event.target.value); if (layer) selectRange(layer, `layer:${analysis.layers.indexOf(layer)}`, layer.id);
               }}>{!analysis.layers.length && <option value="">无</option>}{analysis.layers.map((layer, index) => <option key={index} value={layer.id}>{layerLabel(layer)}</option>)}</select></label>
-                : <button type="button" className={styles.outlineButton} disabled={!validRange || dirty || busy} onClick={() => openEditor()}>{tab === 'numbers' ? '保存为字段' : '＋ 新增字段'}</button>}
+                : <button type="button" className={styles.outlineButton} disabled={!validRange || busy} onClick={() => openEditor()}>{tab === 'numbers' ? '保存为字段' : '＋ 新增字段'}</button>}
             </header>
             <div ref={fieldScrollerRef} className={styles.fieldScroller} id={`${ids}-fields`} role="tabpanel" aria-labelledby={`${ids}-${tab}-tab`}>
-              {tab === 'numbers' ? <SelectionValues bytes={selectedBytes} pending={dirty || busy} onCopy={value => void copyValue(value)} />
+              {tab === 'numbers' ? <SelectionValues bytes={selectedBytes} pending={busy} onCopy={value => void copyValue(value)} />
                 : tab === 'standard' ? currentFields.length ? <table className={styles.fieldTable}>
                 <thead><tr><th>字段</th><th>偏移</th><th>长度</th><th>值</th></tr></thead>
                 <tbody>{currentFields.map(({ field, key }) => <tr key={key} className={selectedField === field ? styles.selectedField : undefined} onClick={() => selectField(field, key)}>
@@ -594,7 +541,7 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                       const valid = rangeInPacket(field, analysis.bytes.length);
                       return <tr key={field.id} className={!valid ? styles.invalidField : selectedKey === `custom:${field.id}` ? styles.selectedField : undefined}>
                         <td><button type="button" disabled={!valid} onClick={() => selectRange(field, `custom:${field.id}`)}>{field.name}</button><small>{field.type === 'float64' ? 'Double' : field.type === 'float32' ? 'Float' : field.type.toUpperCase()}{numericType(field.type) ? ` · ${field.endian === 'big' ? '大端' : '小端'}` : ''}</small></td>
-                        <td><code>{hexOffset(field.offset)} / {field.length} B</code></td><td>{dirty || busy ? '待分析' : customPreviews.get(field.id)}</td>
+                        <td><code>{hexOffset(field.offset)} / {field.length} B</code></td><td>{!hasPacket || busy ? '—' : customPreviews.get(field.id)}</td>
                         <td><button type="button" onClick={() => { selectRange(field, `custom:${field.id}`); openEditor(field, field); }}>编辑</button><button type="button" className={styles.deleteField} aria-label={`删除字段 ${field.name}`} onClick={() => {
                           if (persistFields(customFields.filter((item) => item.id !== field.id))) notify(`已删除字段“${field.name}”。`);
                           if (selectedKey === `custom:${field.id}`) setSelectedKey('bytes');
@@ -602,20 +549,18 @@ export function PacketWorkbench({ title = '十六进制报文分析器', onBack,
                         }}>删除</button></td>
                       </tr>;
                     })}</tbody>
-                  </table> : !editorOpen && <div className={styles.emptyState}>在字节视图中选中范围，然后点击“将选区定义为字段”。<br />已保存字段会保留在本机，可用于后续报文。</div>}
+                  </table> : !editorOpen && <div className={styles.emptyState}>在字节视图中选择范围，然后点击“保存为字段”。<br />已保存字段会保留在本机，可用于后续报文。</div>}
                 </>}
             </div>
-            <footer className={`${styles.fieldFootnote} ${tab === 'custom' && storageError ? styles.storageError : ''}`} role={tab === 'custom' && storageError ? 'alert' : undefined}>{tab === 'numbers'
-              ? valueError || '点击数值复制 · Float 选 4 字节，Double 选 8 字节，字节序以协议为准'
-              : tab === 'custom' ? storageError || `${customFields.length} 个本机字段 · 字段含义以你的协议文档为准` : currentLayer
-              ? `${layerLabel(currentLayer)}${isPayload(currentLayer) ? '' : ' 首部'} ${currentLayer.length} 字节${currentLayer.id === 'udp' ? `，载荷 ${payloadBytes} 字节` : ''}` : '选择协议层查看字段'}</footer>
+            {tab === 'numbers' && valueError && <p role="alert" className={styles.inputError}>{valueError}</p>}
+            {tab === 'custom' && storageError && <p role="alert" className={styles.inputError}>{storageError}</p>}
           </section>
         </div>
       </div>
       <ActionToast toast={toast} onDismiss={dismiss} />
       </div>
       {docked && !companion?.expanded && <AskDivider minLeft={400} />}
-      {companion?.panel}
+      {companion?.panel({ bytes: analysis.bytes, selection: validRange ? range : null, description: selectedDescription, pending: busy })}
       </div>
     </section>
   );

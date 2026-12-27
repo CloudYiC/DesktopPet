@@ -12,11 +12,18 @@ export interface CustomField extends ByteRange {
 
 export const CUSTOM_FIELDS_KEY = 'cloudyi.packet-inspector.custom-fields.v1';
 export const ROW_HEIGHT = 32;
-export const UDP_SAMPLE = `0000  00 11 22 33 44 55 66 77 88 99 aa bb 08 00 45 00
-0010  00 34 12 34 40 00 40 11 00 00 c0 a8 0b 66 c0 a8
-0020  0b 9e 60 00 60 00 00 20 00 00 01 80 00 10 c0 a8
-0030  0b 66 c0 a8 0b 9e 5d c2 01 3c 26 d8 9d f4 00 00
-0040  00 01`;
+/** Validate the version before either parser can assign unrelated bytes to IP fields. */
+export function resolvePacketMode(mode: PacketMode, bytes: number[]): PacketMode {
+  if (bytes.length && (mode === 'ipv4' || mode === 'ipv6')) {
+    const expected = mode === 'ipv4' ? 4 : 6;
+    if (bytes[0] >>> 4 !== expected) return 'raw';
+  }
+  return mode;
+}
+
+export function asciiCell(byte: number) {
+  return byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : '·';
+}
 
 export const MODE_OPTIONS: Array<{ value: PacketMode; label: string; hint: string }> = [
   { value: 'auto', label: '自动识别', hint: '从完整以太网帧或 IP 包起点识别。' },
@@ -73,7 +80,7 @@ export function fieldValue(field: CustomField, bytes: number[]) {
   if (field.type === 'uint' || field.type === 'int') return integerValue(slice, field.endian, field.type === 'int');
   if (field.type === 'float32' || field.type === 'float64') return floatValue(slice, field.endian);
   if (field.type === 'hex') return hexBytes(slice);
-  if (field.type === 'ascii') return slice.map((b) => b >= 32 && b <= 126 ? String.fromCharCode(b) : '·').join('');
+  if (field.type === 'ascii') return slice.map(asciiCell).join('');
   return new TextDecoder('utf-8').decode(Uint8Array.from(slice)).replace(/[\u0000-\u001f\u007f]/g, '·');
 }
 

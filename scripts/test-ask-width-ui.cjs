@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { addFixture } = require('./test-device-debuggers-ui.cjs');
+const { UDP_HEX } = require('./packet-fixture.cjs');
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PACKET_TEST_BROWSER || undefined });
@@ -102,6 +103,12 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
       await separator.dblclick();
       near(await width(), initial, name + ' final reset');
       await click('收起问依依');
+      if (name === '十六进制报文分析器') {
+        const input = ui('textbox', '十六进制报文');
+        await input.fill(UDP_HEX);
+        await input.press('Control+Enter');
+        await page.getByTestId('packet-layer-panel').waitFor();
+      }
       if (name === '图片转换器') {
         const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
         await page.locator('input[type=file][accept*="image/gif"]').setInputFiles({

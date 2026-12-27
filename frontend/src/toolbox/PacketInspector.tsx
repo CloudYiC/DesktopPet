@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { PacketWorkbench, type PacketSnapshot } from '../../../shared/packet-inspector/PacketWorkbench';
 import { hexBytes, rangeText } from '../../../shared/packet-inspector/workbenchModel';
-import { AskYiyiPanel, type AskQuote } from '../assistant/AskYiyiPanel';
+import { AskYiyiPanel } from '../assistant/AskYiyiPanel';
+import type { AskSource } from '../assistant/askProfiles';
 import { parseNativeAnalysis, type PacketMode } from './packetParser';
 import { executeTool, isNativeHost } from '../bridge/hostBridge';
 import type { ToolDefinition } from './catalog';
@@ -18,45 +19,43 @@ async function analyzeNative(hex: string, bytes: number[], mode: PacketMode) {
   return parseNativeAnalysis(output, bytes, mode);
 }
 
+function packetSources({ bytes, selection, description, pending }: PacketSnapshot): AskSource[] {
+  const disabled = pending || !bytes.length;
+  return [
+    {
+      label: '引用选区', disabled: disabled || !selection,
+      title: disabled || !selection ? '请先分析报文并选择字节' : '仅将选中字节、偏移和字段名称加入草稿，不会自动发送',
+      referenceName: selection ? `选区 · ${rangeText(selection)}` : undefined,
+      getText: () => {
+        if (disabled || !selection) return '';
+        const data = hexBytes(bytes.slice(selection.offset, selection.offset + selection.length));
+        return `${description} · 起始偏移 ${selection.offset}（从 0 开始）· ${selection.length} 字节\nHEX: ${data}`;
+      },
+    },
+    {
+      label: '引用整帧', disabled,
+      title: disabled ? '请先输入并分析报文' : '将本次分析的全部字节加入草稿，不会自动发送',
+      referenceName: `报文整帧 · ${bytes.length} B`,
+      getText: () => disabled ? '' : `完整输入 · 起始偏移 0 · ${bytes.length} 字节\nHEX: ${hexBytes(bytes)}`,
+    },
+  ];
+}
+
 export function PacketInspector({ tool, onBack }: PacketInspectorProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [quote, setQuote] = useState<AskQuote | null>(null);
-  const quoteId = useRef(0);
   const close = () => { setOpen(false); setExpanded(false); };
-
-  function actions({ bytes, selection, description, pending }: PacketSnapshot) {
-    const unavailable = pending ? '请先重新分析报文' : !bytes.length ? '请先输入并分析报文' : '';
-    function attach(whole: boolean) {
-      const range = whole ? { offset: 0, length: bytes.length } : selection;
-      if (unavailable || !range) return;
-      const name = whole ? `报文整帧 · ${bytes.length} B` : `选区 · ${rangeText(range)}`;
-      const label = whole ? '完整输入' : description;
-      const data = hexBytes(bytes.slice(range.offset, range.offset + range.length));
-      setQuote({ id: ++quoteId.current, name, text: `${label} · 起始偏移 ${range.offset}（从 0 开始）· ${range.length} 字节\nHEX: ${data}` });
-      setOpen(true);
-    }
-    return <div className={styles.actions}>
-      <button type="button" data-testid="packet-ask-selection" disabled={!!unavailable || !selection}
-        title={unavailable || '仅将选中的 HEX 字节、原偏移与字段名称放入对话草稿'} onClick={() => attach(false)}>
-        引用选区{!unavailable && selection && <span>{selection.length} B</span>}
-      </button>
-      <button type="button" data-testid="packet-ask-frame" disabled={!!unavailable}
-        title={unavailable || '将已分析的完整报文放入对话草稿'} onClick={() => attach(true)}>
-        引用整帧{!unavailable && <span>{bytes.length} B</span>}
-      </button>
-      <button type="button" data-testid="packet-ask-toggle" className={styles.toggle} aria-expanded={open}
-        aria-controls="packet-chat" onClick={() => open ? close() : setOpen(true)}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M10 2c0 7-3 10-8 10 5 0 8 3 8 10 0-7 3-10 8-10-5 0-8-3-8-10zM19 2v6m-3-3h6" /></svg>问依依
-      </button>
-    </div>;
-  }
+  const actions = <button type="button" data-testid="packet-ask-toggle" className={styles.toggle} aria-expanded={open}
+    aria-controls="packet-chat" onClick={() => open ? close() : setOpen(true)}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M10 2c0 7-3 10-8 10 5 0 8 3 8 10 0-7 3-10 8-10-5 0-8-3-8-10zM19 2v6m-3-3h6" /></svg>问依依
+  </button>;
 
   return <PacketWorkbench title={tool.name} onBack={onBack} analyze={isNativeHost ? analyzeNative : undefined}
-    companion={{ open, expanded, actions, panel:
+    companion={{ open, expanded, actions, panel: snapshot =>
       <div id="packet-chat" hidden={!open} className={styles.panel}>
-        <AskYiyiPanel tool="packet" open={open} expanded={expanded} onToggleExpand={() => setExpanded(!expanded)}
-          onClose={close} quote={quote} />
+        <AskYiyiPanel tool="packet" toolName="报文分析" sources={packetSources(snapshot)}
+          open={open} expanded={expanded} onToggleExpand={() => setExpanded(!expanded)}
+          onClose={close} quote={null} />
       </div>
     }} />;
 }

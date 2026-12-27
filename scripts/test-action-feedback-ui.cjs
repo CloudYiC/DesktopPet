@@ -9,10 +9,9 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PACKET_TEST_BROWSER || undefined });
   const context = await browser.newContext({ viewport: { width: 1280, height: 762 } });
   await context.addInitScript(() => {
-    window.__feedbackFixture = { clipboard: [], failCopy: false, failPaste: false, failStorage: false };
+    window.__feedbackFixture = { clipboard: [], failCopy: false, failStorage: false };
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
       writeText: async (text) => { if (window.__feedbackFixture.failCopy) throw new Error('Synthetic clipboard denied'); window.__feedbackFixture.clipboard.push(text); },
-      readText: async () => { if (window.__feedbackFixture.failPaste) throw new Error('Synthetic clipboard denied'); return 'ab cd'; },
     } });
     const originalSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function(key, value) {
@@ -24,14 +23,18 @@ const { chromium } = require('playwright');
   const errors = []; page.on('pageerror', (error) => errors.push(error.message));
   const output = path.resolve(__dirname, '../artifacts/action-feedback'); fs.mkdirSync(output, { recursive: true });
   const toast = () => page.getByTestId('action-toast');
-  const selection = () => page.getByRole('region', { name: '当前选区', exact: true });
+  const selection = () => page.getByTestId('packet-byte-panel');
   const input = () => page.getByRole('region', { name: '报文输入', exact: true });
+  const hex = page.getByRole('textbox', { name: '十六进制报文', exact: true });
   const copy = () => page.getByRole('button', { name: '复制选中字节', exact: true });
   async function open() {
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: '网络协议', exact: true }).click();
     await page.getByRole('article').filter({ hasText: '十六进制报文分析器' }).getByRole('button', { name: '打开', exact: true }).click();
-    await copy().waitFor();
+    await page.getByRole('combobox', { name: '解析起点' }).selectOption('raw');
+    await hex.fill('AB CD');
+    await hex.press('Control+Enter');
+    await page.getByRole('button', { name: '0x0000: AB', exact: true }).click();
   }
   async function geometry() {
     return input().evaluate((element) => {
@@ -85,7 +88,7 @@ const { chromium } = require('playwright');
     await copy().click(); assert.equal(await selection().getByRole('alert').count(), 0, 'Successful retry clears only related error');
     await toast().getByRole('button', { name: '关闭操作提示' }).click();
 
-    await page.getByRole('button', { name: '将选区定义为字段', exact: true }).click();
+    await page.getByRole('button', { name: '保存为字段', exact: true }).click();
     await page.getByRole('button', { name: '保存字段', exact: true }).click();
     assert.match(await page.getByTestId('packet-field-panel').getByRole('alert').innerText(), /字段名称/);
     await page.getByRole('textbox', { name: '字段名称', exact: true }).fill('提示回归字段');
@@ -100,18 +103,19 @@ const { chromium } = require('playwright');
     assert.equal(await page.getByTestId('packet-field-panel').getByRole('alert').count(), 0);
     assert.match(await toast().innerText(), /已保存到本机/);
     await toast().getByRole('button', { name: '关闭操作提示' }).click();
-    await page.evaluate(() => { window.__feedbackFixture.failPaste = true; });
-    await page.getByRole('button', { name: '粘贴', exact: true }).click();
-    assert.match(await input().getByRole('alert').innerText(), /Ctrl\+V/);
-    assert.equal(await toast().count(), 0, 'Paste recovery instruction remains next to input');
+    await hex.fill('GG');
+    assert.ok(await input().getByRole('alert').isVisible(), 'Malformed hex is flagged next to the input');
+    assert.equal(await toast().count(), 0, 'Input validation is not a transient notification');
     await page.screenshot({ path: path.join(output, 'local-errors.png') });
-    await page.getByRole('textbox', { name: '十六进制报文', exact: true }).fill('00 01');
-    assert.equal(await input().getByRole('alert').count(), 0, 'Manual paste clears clipboard guidance');
+    await hex.fill('00 01');
+    assert.equal(await input().getByRole('alert').count(), 0, 'A valid frame clears the input error');
+    await hex.press('Control+Enter');
+    await page.getByRole('button', { name: '0x0000: 00', exact: true }).click();
     await copy().click();
     await page.locator('header[aria-label="工具详情导航"]').getByRole('button', { name: '← 返回工具列表', exact: true }).click();
     assert.equal(await toast().count(), 0, 'Unmount removes notification and timer');
     assert.deepEqual(errors, []);
-    console.log('PASS action feedback: six responsive/font configurations, zero notification layout shift, repeat/reset, hover pause, no focus theft, local persistent copy/storage/paste errors and unmount cleanup.');
+    console.log('PASS action feedback: six responsive/font configurations, zero notification layout shift, repeat/reset, hover pause, no focus theft, local persistent copy/storage/input errors and unmount cleanup.');
   } catch (error) { await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {}); throw error; }
   finally { await context.close(); await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

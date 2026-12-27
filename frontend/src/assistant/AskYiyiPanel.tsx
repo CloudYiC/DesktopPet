@@ -21,7 +21,6 @@ type Props = {
   quote: AskQuote | null;
 } & (
   | { tool?: 'serial'; onUseCommand(value: SerialCommand): void }
-  | { tool: 'packet'; onUseCommand?: never }
   | { tool: string; toolName: string; sources: AskSource[]; onUseCommand?: never }
 );
 
@@ -54,7 +53,7 @@ export function AskYiyiPanel(props: Props) {
 
 function ToolConversation(props: Props) {
   const { tool = 'serial', open, expanded, onClose, onToggleExpand, quote, onUseCommand } = props;
-  const toolName = 'toolName' in props ? props.toolName : tool === 'packet' ? '报文分析' : '串口';
+  const toolName = 'toolName' in props ? props.toolName : '串口';
   const profile = askProfile(tool);
   const [store, setStore] = useState<AskHistory>(() => histories[tool] ??= createHistory());
   const current = store.sessions.find(s => s.id === store.active)!;
@@ -130,14 +129,14 @@ function ToolConversation(props: Props) {
     try {
       const text = source.getText();
       if (!text.length) throw new Error('暂无可引用的内容。');
-      if (text.length > excerptLimit) throw new Error('内容超过 ' + excerptLimit + ' 个字符，请缩小范围或手动粘贴片段。');
-      add({ name: toolName + ' · ' + source.label, text });
+      if (tool !== 'packet' && text.length > excerptLimit) throw new Error('内容超过 ' + excerptLimit + ' 个字符，请缩小范围或手动粘贴片段。');
+      add({ name: source.referenceName ?? (toolName + ' · ' + source.label), text }, tool === 'packet');
     } catch (e) { setAlertText(describeError(e)); }
   }
   useEffect(() => {
     if (!quote || usedQuote.current === quote.id) return;
     usedQuote.current = quote.id;
-    add({ name:quote.name, text:quote.text }, tool === 'packet');
+    add({ name:quote.name, text:quote.text });
   }, [quote]);
 
   function preview(retry = false) {
@@ -228,7 +227,7 @@ function ToolConversation(props: Props) {
       </div>)}
     </div> : <>
       {'sources' in props && <div className={styles.sources} role="group" aria-label="引用当前工具内容">
-        {props.sources.map(source => <button type="button" key={source.label} disabled={busy || source.disabled}
+        {props.sources.map(source => <button type="button" key={source.label} title={source.title} disabled={busy || source.disabled}
           onMouseDown={e => e.preventDefault()} onClick={() => snapshot(source)}>{source.label}</button>)}
       </div>}
       <div className={styles.log} ref={log} onScroll={e => { const n=e.currentTarget; follow.current = n.scrollHeight - n.clientHeight - n.scrollTop < 30; }}>

@@ -1,5 +1,7 @@
 export interface AskSource {
   label: string;
+  title?: string;
+  referenceName?: string;
   disabled?: boolean;
   // Do not evaluate until the user explicitly asks to add a snapshot.
   getText(): string;

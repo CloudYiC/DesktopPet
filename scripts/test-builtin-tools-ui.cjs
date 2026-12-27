@@ -148,9 +148,8 @@ const scenarios = [
         const unexpected = await page.evaluate(() => window.__builtinFixture.requests.filter((request) => {
           if (['app.ready', 'workspace.navigation.update', 'system.snapshot', 'ports.list', 'software.list', 'network.poll', 'network.stop', 'network.interfaces'].includes(request.type)) return false;
           if (/^(serial|mqtt|modbus)\.(enumerate|ports|poll|stop)$/.test(request.type)) return false;
-          // Packet inspector parses its fixed sample on mount; leaving the
-          // network workspace also requests safe session cleanup (stop only).
-          return !(request.type === 'tool.execute' && request.payload.toolId === 'packet-inspector');
+          // Opening the inspector must not run any parser on synthetic input.
+          return true;
         }));
         assert.deepEqual(unexpected, [], 'opening built-ins causes no enable, deletion, network-start, send or unexpected host calls');
         assert.deepEqual(errors, [], `${scenario.name}: no uncaught browser errors`);

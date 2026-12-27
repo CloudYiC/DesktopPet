@@ -31,6 +31,29 @@ const { chromium } = require('playwright');
     }
     const prefix = 'AA 55 FE FF 00 00 20 C0 ';
     await open();
+    // A seven-byte selection is valid; the four common widths are shortcuts, not limits.
+    await input.fill('00 '.repeat(24) + '78 99 72 77 47 2A 5E 08');
+    await input.press('Control+Enter');
+    await cell(24).click();
+    await cell(30).click({ modifiers: ['Shift'] });
+    const footer = page.getByTestId('packet-byte-panel').locator('footer');
+    assert.match(await footer.innerText(), /0x0018[\s\S]*0x001E[\s\S]*7 字节/);
+    assert.equal(await value('大端 UInt56').innerText(), '33945714111752798');
+    assert.equal(await value('小端 UInt56').innerText(), '26505134245845368');
+    for (const length of [1, 2, 4, 8]) {
+      assert.equal(await width(length).getAttribute('aria-pressed'), 'false');
+      assert.ok(await width(length).isEnabled());
+    }
+    await button('复制选中字节').click();
+    assert.equal(await page.evaluate(() => window.__copied), '78 99 72 77 47 2A 5E');
+    await width(4).click();
+    assert.equal(await width(4).getAttribute('aria-pressed'), 'true');
+    assert.match(await footer.innerText(), /0x0018[\s\S]*0x001B[\s\S]*4 字节/);
+    assert.equal(await value('大端 UInt56').count(), 0);
+    assert.equal(await value('大端 Float').count(), 1);
+    await input.fill('');
+    assert.equal(await table.count(), 0);
+    assert.equal(await cell(24).count(), 0);
     await input.fill(prefix + '00 00 00 00 00 88 66 40');
     await input.press('Control+Enter');
     await cell(2).click();

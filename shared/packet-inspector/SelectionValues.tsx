@@ -14,10 +14,10 @@ interface Props {
 
 /** Interpret only the selected bytes. Never pad, truncate or guess a device's unit. */
 export function SelectionValues({ bytes, pending, onCopy }: Props) {
-  if (pending) return <p className={styles.emptyState}>报文已更改，重新分析后查看数值。</p>;
+  if (pending) return <p className={styles.emptyState}>正在读取报文…</p>;
   const length = bytes.length;
   if (!length) return <p className={styles.emptyState}>在字节视图中选中字段，查看大小端数值。</p>;
-  if (length > 8) return <p className={styles.emptyState}>已选 {length} 字节。请点击字段的第一个字节，再选 1、2、4 或 8 字节。</p>;
+  if (length > 8) return <p className={styles.emptyState}>选 1–8 字节查看整数，选 4 字节看 Float，选 8 字节看 Double。</p>;
 
   const rows = [
     { name: '无符号整数', type: 'UInt' + length * 8, read: (order: typeof byteOrders[number]) => integerValue(bytes, order) },

@@ -16,10 +16,8 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   gap: 10px;
   font-size: .8125rem;
   min-width: 0;
-  &[data-docked='true'] {
-    height: calc(100dvh - 28px);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
+  height: calc(100dvh - 28px);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 .navigation { display: flex; min-width: 0; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
 .split { display: grid; min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); }
@@ -32,7 +30,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
     .split { position: relative; grid-template-columns: minmax(0, 1fr) var(--ask-width, clamp(345px, 37cqw, 460px)); gap: 12px; }
     .workspace {
       display: grid;
-      grid-template-rows: auto auto minmax(420px, 1fr);
+      grid-template-rows: auto minmax(420px, 1fr);
       min-height: 0;
       padding-bottom: 0;
       overflow: auto;
@@ -45,21 +43,17 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 
 .workspace {
   @include palette.workspace;
-  --inspector-height: clamp(446px, calc(100dvh - 320px), 760px);
+  grid-template-rows: auto minmax(436px, 1fr);
+  min-height: 0;
   container-name: packet-workbench;
   container-type: inline-size;
   display: grid;
   min-width: 0;
   width: 100%;
-  padding-bottom: 12px;
   gap: 10px;
   color: $ink;
-  font-size: 0.8125rem;
+  font-size: .875rem;
   line-height: 1.45;
-
-  &[data-input-collapsed='true'] {
-    --inspector-height: clamp(490px, calc(100dvh - 242px), 900px);
-  }
 
   *,
   *::before,
@@ -77,7 +71,6 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 }
 
 .inputCard,
-.protocolSummary,
 .layerPanel,
 .bytePanel,
 .fieldPanel {
@@ -94,6 +87,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
+  .collapseButton { display: inline-flex; align-items: center; gap: 3px; }
 
   button {
     padding: 2px 0;
@@ -140,17 +134,6 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   > .primaryButton { margin-left: auto; }
 }
 
-.inputFacts {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  color: $muted;
-
-  strong { padding-left: 12px; border-left: 1px solid $line; font-weight: 500; white-space: nowrap; }
-}
-
 .primaryButton {
   display: inline-flex;
   min-height: 34px;
@@ -169,30 +152,20 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   kbd { color: rgba(255, 255, 255, 0.84); font: inherit; font-size: 0.75rem; font-weight: 400; }
 }
 
-.pendingBadge { padding: 2px 7px; color: palette.$amber; background: palette.$amber-soft; border-radius: 4px; font-size: 0.75rem; }
-.inputError, .pasteFallback { padding: 7px 10px; border-radius: 6px; font-size: 0.75rem; line-height: 1.55; overflow-wrap: anywhere; }
-.inputError { color: palette.$danger; background: palette.$danger-soft; }
-.pasteFallback { color: $teal-dark; background: color-mix(in srgb, $teal 8%, $paper); }
-.analysisWarning { color: palette.$amber; font-size: .75rem; }
-.fieldFootnote.storageError { color: palette.$danger; max-height: 64px; overflow: auto; overflow-wrap: anywhere; }
-
-.protocolSummary { display: flex; min-height: 37px; padding: 7px 14px; align-items: center; flex-wrap: wrap; gap: 6px 24px; }
-.protocolPath {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-weight: 650;
-
-  button { padding: 0; color: $ink; background: none; border: 0; font-weight: inherit; &:hover { color: $teal; } }
-  > span { color: $muted; }
+.inputError, .analysisWarning {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: .8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.summaryFacts { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: $muted; font-size: 0.75rem; }
+.inputError { color: palette.$danger; background: palette.$danger-soft; }
+.analysisWarning { color: palette.$amber; background: palette.$amber-soft; }
 
 // The grid tracks own the height. Long packets scroll within their panes,
 // keeping the selected field and its corresponding bytes visible together.
-.inspectorGrid { position: relative; display: grid; min-width: 0; height: var(--inspector-height); grid-template-columns: var(--pane-width, 228px) minmax(0, 1fr); gap: 10px; }
+.inspectorGrid { position: relative; display: grid; min-width: 0; min-height: 0; grid-template-columns: var(--pane-width, 228px) minmax(0, 1fr); gap: 10px; }
+.inspectorGrid[data-layers='false'] { grid-template-columns: minmax(0, 1fr); }
 .layerPanel { display: flex; min-height: 0; padding: 12px; flex-direction: column; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .layerTreeArea { min-height: 110px; flex: 0 0 auto; h3 { margin-bottom: 8px; } }
 .layerTree {
@@ -254,32 +227,9 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   p { margin-top: 5px; line-height: 1.55; }
   small { color: $muted; }
 }
-.selectionDetails { display: grid; flex: 0 0 auto; margin-top: 10px; padding-top: 10px; gap: 6px; border-top: 1px solid $line; }
-.selectionTag { justify-self: start; max-width: 100%; padding: 2px 7px; overflow: hidden; color: $teal-dark; background: color-mix(in srgb, $teal 12%, $paper); border-radius: 4px; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
-.selectedHex { max-height: 51px; overflow: auto; color: $ink; font-family: $mono; font-size: 1.1875rem; line-height: 1.4; overflow-wrap: anywhere; scrollbar-width: thin; }
-.selectionDetails dl {
-  display: grid;
-  min-width: 0;
-  margin: 0;
-  gap: 3px;
 
-  > div { display: grid; min-width: 0; grid-template-columns: 77px minmax(0, 1fr); gap: 5px; }
-  > div[data-wide='true'] { grid-template-columns: 1fr; gap: 0; }
-  dt { color: $muted; font-size: 0.75rem; }
-  dd { min-width: 0; margin: 0; color: $ink; font-size: 0.75rem; overflow-wrap: anywhere; }
-}
-.selectionActions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-
-  button { min-width: 0; min-height: 34px; padding: 5px 6px; color: $ink; background: $paper; border: 1px solid $line; border-radius: 6px; font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
-  .outlineButton { color: $teal-dark; border-color: color-mix(in srgb, $teal 75%, $line); }
-}
-.unknownNote { margin-top: 3px !important; color: #bd852a; font-size: 0.75rem; line-height: 1.4; }
-
-.resultPanels { display: grid; min-width: 0; min-height: 0; grid-template-rows: minmax(220px, 1.12fr) minmax(196px, 1fr); gap: 10px; }
-.bytePanel { display: grid; min-height: 0; padding: 10px; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
+.resultPanels { display: grid; min-width: 0; min-height: 0; grid-template-rows: minmax(220px, 1.5fr) minmax(196px, 1fr); gap: 10px; }
+.bytePanel { display: grid; min-width: 0; min-height: 0; padding: 10px; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
 .byteToolbar { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
 .byteTools { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .byteTools label { display: inline-flex; min-width: 0; align-items: center; gap: 6px; color: $muted; font-size: 0.75rem; white-space: nowrap; }
@@ -300,19 +250,26 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 .byteTools input, .byteTools select, .layerFilter select { min-width: 0; height: 29px; padding: 3px 7px; color: $ink; background: $paper; border: 1px solid $line; border-radius: 5px; font-size: 0.75rem; }
 .byteTools input { width: 75px; font-family: $mono; }
 .byteTools select { width: 117px; }
-.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.legend span { display: inline-flex; align-items: center; gap: 4px; color: $muted; font-size: 0.6875rem; white-space: nowrap; }
-.legend i { width: 10px; height: 10px; background: var(--layer-accent, var(--layer-color)); border-radius: 3px; }
+.asciiToggle, .copyBytes {
+  min-height: 29px; padding: 3px 10px; color: $teal-dark; background: $paper;
+  border: 1px solid $line; border-radius: 5px; font-size: .8125rem; font-weight: 600;
+  &:hover:not(:disabled) { border-color: $teal; }
+  &[aria-pressed='true'] { background: palette.$teal-soft; border-color: #90c6bf; }
+}
 
-.hexScroller { position: relative; min-width: 0; min-height: 0; max-width: 100%; overflow: auto; background: color-mix(in srgb, $sand 20%, white); border: 1px solid $line; border-radius: 6px; overscroll-behavior: contain; scrollbar-width: thin; }
+.hexScroller {
+  --ascii-width: calc(var(--byte-columns, 16) * 8px + 12px);
+  &[data-ascii='false'] { --ascii-width: 0px; }
+  .emptyState { height: calc(100% - 29px); min-height: 0; }
+  position: relative; min-width: 0; min-height: 0; max-width: 100%; overflow: auto; background: color-mix(in srgb, $sand 20%, white); border: 1px solid $line; border-radius: 6px; overscroll-behavior: contain; scrollbar-width: thin; }
 .hexHeader, .hexRow {
   display: grid;
   width: 100%;
-  min-width: calc(56px + var(--byte-columns, 16) * 26px + var(--byte-columns, 16) * 8px + 12px);
-  grid-template-columns: 56px repeat(var(--byte-columns, 16), minmax(26px, 1fr)) calc(var(--byte-columns, 16) * 8px + 12px);
+  min-width: calc(56px + var(--byte-columns, 16) * 26px + var(--ascii-width));
+  grid-template-columns: 56px repeat(var(--byte-columns, 16), minmax(26px, 1fr)) var(--ascii-width);
   align-items: stretch;
   font-family: $mono;
-  font-size: 0.75rem;
+  font-size: .875rem;
   line-height: 1;
 }
 .hexHeader {
@@ -327,7 +284,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   > b, > i { display: grid; place-items: center; font-size: inherit; font-style: normal; font-weight: 500; }
   > b:last-child { padding-left: 10px; justify-content: start; border-left: 1px solid $line; letter-spacing: 0.07em; }
 }
-.hexRows { position: relative; min-width: calc(56px + var(--byte-columns, 16) * 34px + 12px); }
+.hexRows { position: relative; min-width: calc(56px + var(--byte-columns, 16) * 26px + var(--ascii-width)); }
 .hexRow {
   position: absolute;
   right: 0;
@@ -365,6 +322,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   align-items: center;
   border-left: 1px solid rgba(255, 255, 255, 0.75);
   font: inherit;
+  font-size: 13px;
   white-space: pre;
 
   span { display: inline-flex; width: 8px; height: 32px; align-items: center; justify-content: center; background: var(--byte-color, transparent); }
@@ -376,7 +334,10 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
     font-weight: 700;
   }
 }
-.byteFooter { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; color: $muted; font-size: 0.75rem; }
+.byteFooter { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px 8px; color: $muted; font-size: .8125rem;
+  > span { font-variant-numeric: tabular-nums; }
+  .inputError { flex-basis: 100%; }
+}
 .widths {
   display: inline-flex; align-items: center; gap: 4px;
   > span { margin-right: 2px; }
@@ -411,19 +372,19 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   output { font: 600 .8125rem/1.4 $mono; color: $teal-dark; overflow-wrap: anywhere; align-self: center; }
 }
 @container packet-workbench (max-width: 900px) {
-  .shiftHint { display: none; }
   .numberTable th, .numberTable td { padding-inline: 5px; }
-  .numberTable small { margin-left: 2px; font-size: .6875rem; }
-  .numberTable button { padding-inline: 0; font-size: .75rem; }
+  .numberTable small { display: block; margin: 0; }
+  .numberTable button { padding-inline: 0; }
   .fieldToolbar .fieldTabs { gap: 8px; }
 }
 @container packet-workbench (max-width: 520px) {
-  .byteFooter > span:first-child { display: none; }
+  .widths > span { display: none; }
+  .widths button { padding-inline: 5px; }
   .fieldToolbar .fieldTabs { gap: 4px; }
   .fieldToolbar .fieldTabs button { padding-inline: 1px; font-size: .75rem; }
 }
 
-.fieldPanel { display: grid; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.fieldPanel { display: grid; min-height: 0; padding-bottom: 9px; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
 .fieldToolbar { display: flex; min-width: 0; min-height: 38px; padding: 0 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; border-bottom: 1px solid $line; }
 .fieldTabs {
   display: flex;
@@ -440,7 +401,7 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 0.75rem;
+  font-size: .8125rem;
 
   th { position: sticky; top: 0; z-index: 1; height: 28px; padding: 5px 10px; color: $muted; background: color-mix(in srgb, $sand 40%, white); font-weight: 600; text-align: left; }
   th:nth-child(1) { width: 27%; }
@@ -457,7 +418,6 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
   code { font-family: $mono; font-size: inherit; }
   small { display: block; color: $muted; font-size: 0.6875rem; }
 }
-.fieldFootnote { padding: 6px 12px; color: $muted; font-size: 0.75rem; line-height: 1.4; }
 
 .customEditor { display: grid; min-width: 0; padding: 10px; gap: 8px; overflow-y: auto; background: color-mix(in srgb, $teal 4%, $paper); border-bottom: 1px solid $line; }
 .customEditor header { display: flex; align-items: center; justify-content: space-between; gap: 10px; strong { font-size: 0.8125rem; } button { padding: 0; color: $muted; background: none; border: 0; font-size: 0.75rem; } }
@@ -477,7 +437,6 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 .deleteField { width: auto !important; color: palette.$danger !important; text-align: right !important; font-size: 0.75rem !important; }
 
 // Structural chrome only; per-layer and byte colors continue to encode protocols.
-.protocolSummary { background: #eff7f5; }
 .inputHeading h3, .layerTreeArea h3 { color: palette.$blue; }
 .fieldToolbar { background: $sand; }
 .fieldTabs button[aria-selected='true'] { background: palette.$teal-soft; }
@@ -487,84 +446,47 @@ $mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 @container packet-workbench (max-width: 1040px) {
   .inspectorGrid { grid-template-columns: var(--pane-width, 200px) minmax(0, 1fr); }
   .byteTools { gap: 5px 7px; }
-  .legend { width: 100%; justify-content: flex-end; gap: 10px; }
-  .byteToolbar > h3 { align-self: flex-start; padding-top: 4px; }
-  .inputFacts { gap: 8px; }
 }
 
 @container packet-workbench (max-width: 720px) {
-  .inspectorGrid { height: auto; grid-template-columns: 1fr; }
-  .layerPanel { display: grid; max-height: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 10px 16px; overflow: visible; }
+  .inspectorGrid { grid-template-columns: minmax(0, 1fr); }
+  .inspectorGrid[data-layers='true'] { grid-template-rows: max-content minmax(440px, 1fr); }
+  .layerPanel { padding: 10px; overflow: visible; min-height: max-content; }
   .layerTreeArea { min-height: 0; }
-  .selectionDetails { margin: 0; padding: 0 0 0 14px; border-top: 0; border-left: 1px solid $line; }
-  .warningList { grid-column: 1 / -1; grid-row: 2; }
-  .resultPanels { height: 620px; grid-template-rows: minmax(250px, 1fr) minmax(220px, 1fr); }
-  .legend { width: auto; justify-content: flex-start; }
+  .layerTree { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+  .layerTree::before, .layerButton::before { display: none; }
+  .layerButton { padding-left: 5px; }
+  .definePayload { width: calc(100% - 26px); margin-left: 26px; }
   .analysisControls { gap: 8px 12px; }
-  .inputFacts { flex: 1; }
   .primaryButton kbd { display: none; }
 }
 
 @container packet-workbench (max-width: 520px) {
   .inputCard { padding: 10px; }
-  .inputHeading { align-items: flex-start; flex-direction: column; gap: 6px; }
-  .inputActions { width: 100%; justify-content: space-between; gap: 8px; }
-  .analysisControls > label { width: 100%; justify-content: space-between; }
-  .analysisControls select { width: 65%; }
-  .inputFacts { font-size: 0.75rem; }
-  .inputFacts > span { display: none; }
-  .inputFacts strong { padding-left: 0; border: 0; }
-  .protocolSummary { padding: 8px 10px; }
-  .layerPanel { display: flex; padding: 10px; gap: 0; }
-  .layerTreeArea { width: 100%; }
-  .layerTree { grid-template-columns: 1fr 1fr; }
-  .layerTree::before, .layerButton::before { display: none; }
-  .layerButton { padding-left: 5px; }
-  .definePayload { width: calc(100% - 26px); margin-left: 26px; }
-  .selectionDetails { width: 100%; margin-top: 10px; padding: 10px 0 0; border-top: 1px solid $line; border-left: 0; }
-  .selectionDetails dl { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
-  .selectionDetails dl > div { grid-template-columns: 1fr; gap: 0; }
-  .selectedHex { font-size: 1.0625rem; }
-  .selectionActions { grid-template-columns: 1fr 1fr; }
-  .byteTools { width: 100%; justify-content: space-between; }
-  .legend { width: 100%; justify-content: flex-start; }
+  .inputActions { gap: 8px; }
+  .byteTools { gap: 5px; }
+  .byteTools select { width: 103px; }
   .fieldTabs { gap: 12px; button { font-size: 0.8125rem; } }
-  .layerFilter label { gap: 4px; }
   .layerFilter select { max-width: 115px; }
   .fieldTable { th, td { padding-right: 6px; padding-left: 6px; } }
   .customForm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 // With the companion open, let the byte view and fields fill the remaining height.
-// The protocol path still selects layers when the detail column is tucked away.
 .workspace[data-docked='true'] {
-  .inspectorGrid { height: auto; min-height: 0; }
-  .resultPanels { height: auto; grid-template-rows: minmax(218px, 1.15fr) minmax(182px, 1fr); }
+  .resultPanels { grid-template-rows: minmax(218px, 1.15fr) minmax(182px, 1fr); }
   .inputCard { padding: 9px 12px; gap: 7px; }
-  .protocolSummary { padding: 6px 10px; gap: 4px 12px; }
 }
 @container packet-workbench (max-width: 720px) {
   .workspace[data-docked='true'] {
-    .detailsToggle {
-      display: inline-flex;
-      margin-left: auto;
-      padding: 3px 7px;
-      background: $paper;
-      border: 1px solid $line;
-      border-radius: 5px;
-      color: $teal-dark;
-      font-size: .75rem;
+    .detailsToggle { display: inline-flex; }
+    .inspectorGrid[data-details='false'] {
+      grid-template-rows: minmax(420px, 1fr);
+      .layerPanel { display: none; }
     }
-    .inspectorGrid[data-details='false'] .layerPanel { display: none; }
-    .inspectorGrid[data-details='true'] { grid-template-rows: auto minmax(420px, 1fr); }
-    .inputHeading { flex-direction: row; align-items: center; }
-    .inputActions { width: auto; }
-    .inputFacts > span, .summaryFacts { display: none; }
-    .inputFacts strong { padding: 0; border: 0; }
     .analysisControls > label { width: auto; }
     .analysisControls select { width: min(32cqw, 190px); }
     .analysisControls { gap: 6px 10px; }
     .byteToolbar { gap: 4px; }
-    .legend { width: 100%; }
   }
 }
