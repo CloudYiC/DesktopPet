@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { requestNetworkInterfaces, requestNetworkPoll, requestNetworkSend, requestNetworkStart, requestNetworkStop } from '../bridge/hostBridge';
-import type { NetworkDebugEvent, NetworkInterface, NetworkSessionSnapshot, NetworkStartOptions, NetworkMode } from '../types';
+import { requestNetworkPoll, requestNetworkSend, requestNetworkStart, requestNetworkStop } from '../bridge/hostBridge';
+import type { NetworkDebugEvent, NetworkSessionSnapshot, NetworkStartOptions, NetworkMode } from '../types';
+import { bindingSignature, useNetworkAdapters } from './useNetworkAdapters';
+import { classifyUdpDestination, subnetBroadcast } from './udpDestination';
+import { NetworkClassroom } from './NetworkClassroom';
+import lessonStyles from './NetworkClassroom.module.scss';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PacketTemplateDialog } from './PacketTemplateDialog';
 import { PacketTemplateEditor } from './PacketTemplateEditor';
@@ -53,6 +57,10 @@ function logPayload(event: NetworkDebugEvent, mode: 'text' | 'hex' | 'escaped') 
 }
 
 const formatLabel = { text: '文本', hex: 'HEX', escaped: '转义字节' };
+const destinationNames = {
+  unicast: '单播', multicast: '组播', 'limited-broadcast': '有限广播',
+  'subnet-broadcast': '子网广播', hostname: '域名 · 待解析', invalid: '地址待确认',
+};
 
 
 /** One native session for connection debugging and saved-packet workflows. */
@@ -66,8 +74,8 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const [templateFeedback, setTemplateFeedback] = useState<{ text: string; error: boolean } | null>(null);
   const [templateEditor, setTemplateEditor] = useState<{ id: string; draft: PacketSenderDraft } | null>(null);
   const { toast, notify, dismiss } = useActionToast();
-  const [adapters, setAdapters] = useState<NetworkInterface[]>([]);
-  const [adaptersLoading, setAdaptersLoading] = useState(false);
+  const [lessonOpen, setLessonOpen] = useState(false);
+  const [bindingWarning, setBindingWarning] = useState('');
   const [review, setReview] = useState<NetworkReview | null>(null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -101,8 +109,8 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const activeKey = useRef(''), latest = useRef<NetworkSessionSnapshot | null>(null);
   const sessionOptions = useRef<NetworkStartOptions | null>(null), approvedKey = useRef('');
   const sessionRequestedPort = useRef<number | null>(null);
-  const reviewRef = useRef<NetworkReview | null>(null), adapterRequest = useRef(0);
-  const runControl = useRef<{ cancelled: boolean } | null>(null), lastTrafficError = useRef('');
+  const reviewRef = useRef<NetworkReview | null>(null);
+  const runControl = useRef<{ cancelled: boolean; repeating: boolean } | null>(null), lastTrafficError = useRef('');
   const followTail = useRef(true), followEnabled = useRef(true);
   const log = useRef<HTMLDivElement>(null), importInput = useRef<HTMLInputElement>(null), payloadFile = useRef<HTMLInputElement>(null);
   const payloadInput = useRef<HTMLTextAreaElement>(null), templateSearch = useRef<HTMLInputElement>(null);
@@ -110,7 +118,27 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const mode = packetNetworkMode(draft);
   const preview = useMemo(() => { try { return { value: encodeNetworkPayload(draft), error: '' }; } catch (e) { return { value: null, error: errorText(e) }; } }, [draft]);
   const filtered = library.packets.filter((packet) => (packet.name + ' ' + packet.host + ' ' + packet.port).toLowerCase().includes(search.toLowerCase()));
-  const multicast = mode === 'udp' && isMulticastHost(draft.host);
+  const { adapters, loading: adaptersLoading, failure: adapterFailure, refresh: refreshAdapters } = useNetworkAdapters((before, after) => {
+    const changed = (ip: string) => bindingSignature(before, ip) !== bindingSignature(after, ip);
+    const pending = reviewRef.current;
+    if (pending && (changed(pending.packet.localAddress) ||
+      (pending.options.mode === 'udp' && changed('0.0.0.0')))) {
+      reviewRef.current = null; setReview(null);
+      setError('connection', '网卡信息已变化，本次确认已取消。请核对后重试。');
+    }
+    const active = sessionOptions.current;
+    if (active && changed(active.multicastInterface || active.localHost)) {
+      approvedKey.current = '';
+      if (runControl.current) runControl.current.cancelled = true;
+      setBindingWarning('会话使用的网卡配置已变化，未自动重连。请核对网卡，必要时断开后重新建立会话。');
+    }
+  });
+  const selectedAdapter = adapters.find(item => item.address === draft.localAddress);
+  const localAddresses = adapters.filter(item => !item.loopback);
+  const directedAddress = selectedAdapter && subnetBroadcast(selectedAdapter);
+  const destination = mode === 'udp' ? classifyUdpDestination(draft.host, draft.localAddress, adapters) : null;
+  const multicast = destination?.kind === 'multicast';
+  const broadcast = destination?.isBroadcast ?? false;
   const peers = snapshot?.mode === 'tcp-server' ? snapshot.peers : [];
   const adapterName = (address: string) => address === '0.0.0.0' ? '自动选择网卡' : localOnly(address) ? '仅本机回环' : adapters.find((item) => item.address === address)?.name || '指定网卡';
   const current = (token: number) => alive.current && token === generation.current;
@@ -154,25 +182,21 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   useLayoutEffect(() => {
     if (follow && followTail.current && log.current) { log.current.scrollTop = log.current.scrollHeight; setUnseen(false); }
   }, [events, logMode, showTime, follow]);
-  const refreshAdapters = async () => {
-    const request = ++adapterRequest.current; setAdaptersLoading(true);
-    try { const items = await requestNetworkInterfaces(); if (alive.current && request === adapterRequest.current) setAdapters(items); }
-    catch (e) { if (alive.current && request === adapterRequest.current) setError('connection', '无法读取网卡：' + errorText(e) + ' 可重试或选择自动网卡。'); }
-    finally { if (alive.current && request === adapterRequest.current) setAdaptersLoading(false); }
-  };
-  useEffect(() => { void refreshAdapters(); }, []);
-
   const optionsFor = (packet: PacketSenderDraft, join: boolean): NetworkStartOptions => {
     const nextMode = packetNetworkMode(packet), group = nextMode === 'udp' && isMulticastHost(packet.host);
+    const allowBroadcast = nextMode === 'udp' && classifyUdpDestination(packet.host, packet.localAddress, adapters).isBroadcast;
+    const source = allowBroadcast && adapters.find(item => item.address === packet.localAddress);
     const options: NetworkStartOptions = {
       mode: nextMode, localHost: group ? '0.0.0.0' : packet.localAddress, localPort: packet.localPort,
       remoteHost: nextMode === 'tcp-server' ? '' : packet.host, remotePort: nextMode === 'tcp-server' ? 0 : packet.port,
       allowLan: group || !localOnly(packet.localAddress),
+      allowBroadcast,
+      ...(source && { broadcastIndex: source.index, broadcastPrefix: source.prefixLength ?? -1 }),
       multicastInterface: group ? packet.localAddress : '', multicastTtl: group ? packet.multicastTtl : 1,
       multicastGroup: join ? packet.host : ''
     };
     const previous = sessionOptions.current;
-    const sameEndpoint = group && previous && ownsSession.current && ready(latest.current) &&
+    const sameEndpoint = group && previous && !bindingWarning && ownsSession.current && ready(latest.current) &&
       previous.remoteHost === options.remoteHost && previous.remotePort === options.remotePort &&
       sessionRequestedPort.current === packet.localPort && previous.multicastInterface === options.multicastInterface &&
       previous.multicastTtl === options.multicastTtl;
@@ -199,6 +223,13 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
     if (packet.localAddress !== '0.0.0.0' && !localOnly(packet.localAddress) && !adapters.some((item) => item.address === packet.localAddress)) {
       setError('connection', '保存的网卡当前不可用，请刷新并重新选择发送网卡。'); return;
     }
+    if (nextMode !== 'tcp-server') {
+      const target = classifyUdpDestination(packet.host, packet.localAddress, adapters);
+      if (nextMode === 'tcp-client' && target.isBroadcast) { setError('connection', '广播目标请使用 UDP 协议。'); return; }
+      if (nextMode === 'udp' && target.error) { setError('connection', target.error); return; }
+      if (target.isBroadcast && adapterFailure) { setError('connection', '请刷新网卡信息后再广播。'); return; }
+      if (target.isBroadcast && action === 'send' && count !== 1) { setError('send', '广播仅支持单次发送。'); return; }
+    }
     const options = optionsFor(packet, action === 'join');
     let peerIds: string[] = [];
     if (action === 'send' && nextMode === 'tcp-server') {
@@ -211,7 +242,7 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
       }
     }
     const pending: NetworkReview = { packet, count, action, changedBinding, options, peerIds };
-    if (options.allowLan && (!ownsSession.current || !ready(latest.current) || approvedKey.current !== JSON.stringify(options) || changedBinding || action === 'join')) {
+    if (options.allowLan && (options.allowBroadcast || !ownsSession.current || !ready(latest.current) || approvedKey.current !== JSON.stringify(options) || changedBinding || action === 'join')) {
       reviewRef.current = pending; setReview(pending); return;
     }
     void execute(pending);
@@ -220,12 +251,13 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
     if (locked.current || !alive.current) return;
     const bytes = action === 'send' ? encodeNetworkPayload(packet) : null;
     const key = JSON.stringify(options), token = ++generation.current;
-    const control = { cancelled: false }; runControl.current = control; lastTrafficError.current = '';
+    const control = { cancelled: false, repeating: count === null || count > 1 }; runControl.current = control; lastTrafficError.current = '';
     locked.current = true; setBusy(true); setSending(action === 'send'); setError(action === 'send' ? 'send' : 'connection', ''); dismiss();
     setProgress(action === 'join' ? '正在加入组播…' : action === 'connect' ? '正在建立会话…' : '准备发送');
     try {
-      if (!ownsSession.current || activeKey.current !== key || !ready(latest.current)) {
-        setError('connection', '');
+      if (!ownsSession.current || activeKey.current !== key || !ready(latest.current) ||
+          (bindingWarning && options.mode !== 'tcp-server')) {
+        setError('connection', ''); setBindingWarning('');
         await requestNetworkStop(); if (!current(token)) return;
         ownsSession.current = true; activeKey.current = key; sessionOptions.current = options; sessionRequestedPort.current = packet.localPort;
         const next = await requestNetworkStart(options); if (!current(token)) return; updateSnapshot(next);
@@ -306,7 +338,7 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
     stopping.current = true;
     if (runControl.current) runControl.current.cancelled = true;
     const token = ++generation.current; locked.current = true; setBusy(true); ownsSession.current = false;
-    activeKey.current = ''; approvedKey.current = ''; sessionOptions.current = null; sessionRequestedPort.current = null;
+    activeKey.current = ''; approvedKey.current = ''; sessionOptions.current = null; sessionRequestedPort.current = null; setBindingWarning('');
     try { const next = await requestNetworkStop(); if (current(token)) { updateSnapshot(next); setProgress('已断开会话、释放端口并退出组播。'); } }
     catch (e) { if (current(token)) setError('connection', errorText(e)); }
     finally { stopping.current = false; if (current(token)) { locked.current = false; setBusy(false); setSending(false); runControl.current = null; } }
@@ -388,6 +420,11 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const disconnectLabel = mode === 'tcp-server' ? '停止监听' : mode === 'udp' ? '解除绑定' : '断开连接';
   return <section className={styles.workspace} data-testid="network-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <button className={lessonStyles.launch} type="button" aria-haspopup="dialog" onClick={() => setLessonOpen(true)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14M5.5 9l3 .4m7 0 3-.4M5.5 13l3 .4m7 0 3-.4" />
+        </svg>依依课堂
+      </button>
       <ToolAsk sources={[
         { label: '引用最近接收', disabled: !recent.received?.dataHex, getText: () => quoteTraffic(recent.received) },
         { label: '引用最近发送', disabled: !recent.sent?.dataHex, getText: () => quoteTraffic(recent.sent) },
@@ -395,6 +432,8 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
           `${modeName(mode)} 发送草稿 · ${formatLabel[draft.dataMode]} · 行尾：${draft.lineEnding && draft.lineEnding !== 'none' ? draft.lineEnding.toUpperCase() : '不添加'}\n${draft.payload}` },
       ]} />
     </ToolWorkspaceHeader>
+    {lessonOpen && <NetworkClassroom initialMode={broadcast ? 'broadcast' : multicast ? 'multicast' : mode}
+      repeating={sending && runControl.current?.repeating} onClose={() => setLessonOpen(false)} />}
     <ActionToast toast={toast} onDismiss={dismiss} />
     <div className={styles.modeBar}>
       <div className={styles.modeTabs} role="tablist" aria-label="网络模式">{networkModes.map((value, index) => <button key={value} role="tab" aria-selected={mode === value} aria-pressed={mode === value} tabIndex={mode === value ? 0 : -1} disabled={busy} onClick={() => changeNetworkMode(value)} onKeyDown={(event) => {
@@ -403,7 +442,7 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
         event.preventDefault(); changeNetworkMode(networkModes[next]);
         event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus();
       }}>{modeName(value)}</button>)}</div>
-      <span>{ready(snapshot) ? modeName(snapshot!.mode) + ' · 会话就绪' : '尚未连接'}</span>
+      <span>{ready(snapshot) ? modeName(snapshot!.mode) + ' · 会话就绪' : mode === 'tcp-server' ? '等待开始监听' : mode === 'udp' ? '尚未绑定' : '尚未连接'}</span>
     </div>
     <div className={styles.workbench}>
       <div className={styles.editor} data-testid="packet-sender-editor">
@@ -411,10 +450,29 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
           <section className={styles.card} aria-label="连接参数">
             <div className={styles.interfaceRow}><label>本地地址 / 发送网卡<select aria-label="发送网卡" disabled={busy} value={draft.localAddress} onChange={(e) => edit('localAddress', e.target.value)}>
               <option value="0.0.0.0">{mode === 'tcp-server' ? '全部网卡（0.0.0.0）' : '自动选择网卡（系统路由）'}</option><option value="127.0.0.1">仅本机（127.0.0.1）</option>
-              {adapters.filter((item) => !item.loopback).map((item) => <option value={item.address} key={item.index + '-' + item.address}>{item.name}（{item.address}）</option>)}
+              {localAddresses.map((item) => <option value={item.address} key={item.index + '-' + item.address}>{item.name}（{item.address}）</option>)}
               {!['0.0.0.0', '127.0.0.1'].includes(draft.localAddress) && !adapters.some((item) => item.address === draft.localAddress) && <option value={draft.localAddress}>网卡不可用（{draft.localAddress}）</option>}
-            </select></label><button disabled={busy || adaptersLoading} onClick={() => void refreshAdapters()}>{adaptersLoading ? '读取中…' : '刷新网卡'}</button></div>
+            </select></label><button disabled={adaptersLoading} onClick={() => void refreshAdapters(true)}>{adaptersLoading ? '读取中…' : '刷新网卡'}</button></div>
+            {adapterFailure && <p className={styles.warning} role="alert">{adapterFailure}</p>}
+            {bindingWarning && <p className={styles.warning} role="status">{bindingWarning}</p>}
+            {localAddresses.length > 0 && <details className={styles.adapterDetails}>
+              <summary>网卡详情 · {new Set(localAddresses.map(item => item.index)).size} 张可用
+                {selectedAdapter?.mask && <span>掩码 {selectedAdapter.mask}</span>}
+              </summary>
+              {localAddresses.map(item => <div key={item.index + '-' + item.address} data-selected={item.address === draft.localAddress}>
+                <strong>{item.name} · {item.address}</strong>
+                <span>子网掩码 {item.mask || '未知'}　网关 {item.gateway || '未提供'}</span>
+                {subnetBroadcast(item) && <span>子网广播 {subnetBroadcast(item)}</span>}
+              </div>)}
+            </details>}
             {mode !== 'tcp-server' && <div className={styles.targetRow}><label>远端主机<input aria-label="目标地址" value={draft.host} disabled={busy} maxLength={253} onChange={(e) => edit('host', e.target.value)} /></label><label>远端端口<input aria-label="目标端口" type="number" min={1} max={65535} value={draft.port} disabled={busy} onChange={(e) => edit('port', Number(e.target.value))} /></label></div>}
+            {destination && <div className={styles.destination} data-broadcast={broadcast}>
+              <strong role="status" data-testid="udp-destination">{destinationNames[destination.kind]}</strong>
+              {directedAddress && draft.host !== directedAddress && <button type="button" disabled={busy} onClick={() => edit('host', directedAddress)}>填入子网广播地址</button>}
+              {broadcast && <span>{destination.error || (destination.kind === 'limited-broadcast'
+                ? '可能经多张网卡发送。只发往指定网段，请用子网广播。' : '发送到该网段，可能有多台设备收到。')}</span>}
+            </div>}
+            {mode === 'tcp-server' && <small className={styles.multicastHint}>本机监听端口，等待设备主动连接。连接后可双向收发。</small>}
             <div className={styles.connectionRow}><label>本地端口（0 自动）<input aria-label="发包本地端口" type="number" min={0} max={65535} value={draft.localPort} disabled={busy} onChange={(e) => edit('localPort', Number(e.target.value))} /></label><button className={matchingSession ? styles.stop : styles.primary} disabled={!native || busy} onClick={() => matchingSession ? void stop() : submit('connect')}>{matchingSession ? disconnectLabel : connectLabel}</button></div>
             {multicast && <><div className={styles.multicastRow}><label>组播 TTL<input aria-label="组播 TTL" type="number" min={0} max={255} value={draft.multicastTtl} disabled={busy} onChange={(e) => edit('multicastTtl', Number(e.target.value))} /></label><button disabled={busy} onClick={() => edit('localPort', draft.port)}>同目标端口</button></div><div className={styles.connectionActions}><button disabled={!native || busy} onClick={() => submit('join')}>加入组播</button><button disabled={!snapshot?.multicastJoined || busy} onClick={() => void stop()}>退出组播</button></div></>}
             {multicast && <small className={styles.multicastHint}>发送不必加组；接收组播需加组并监听设备使用的端口。</small>}
@@ -432,7 +490,8 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
         <section className={styles.sendDock + ' ' + styles.card} data-testid="network-send-actions">
           {mode === 'tcp-server' && <label className={styles.peerTarget}>发送目标<select aria-label="发送目标" disabled={busy} value={peerTarget} onChange={(e) => setPeerTarget(e.target.value)}><option value="all">全部已连接客户端（{peers.length}）</option>{peerTarget !== 'all' && !peers.some((peer) => peer.id === peerTarget) && <option value={peerTarget}>原目标已断开，请重新选择</option>}{peers.map((peer) => <option key={peer.id} value={peer.id}>{peer.address}:{peer.port}</option>)}</select></label>}
           <div className={styles.sendOptions}><label>行尾<select aria-label="行尾" value={draft.lineEnding ?? 'none'} disabled={busy} onChange={(e) => edit('lineEnding', e.target.value as PacketSenderDraft['lineEnding'])}><option value="none">不添加</option><option value="lf">LF（\n）</option><option value="crlf">CRLF（\r\n）</option></select></label><label>间隔（毫秒）<input aria-label="重发间隔" type="number" min={50} max={86400000} value={draft.intervalMs} disabled={busy} onChange={(e) => edit('intervalMs', Number(e.target.value))} /></label><label>发送次数<input aria-label="重发次数" type="number" min={1} max={1000} value={draft.repeatCount} disabled={busy} onChange={(e) => edit('repeatCount', Number(e.target.value))} /></label></div>
-          <div className={styles.sendActions}><button className={styles.primary} disabled={!native || busy || !preview.value?.byteCount} onClick={() => submit('send', 1)}>发送一次</button><button disabled={!native || busy || !preview.value?.byteCount} onClick={() => submit('send', draft.repeatCount)}>重复发送</button><button disabled={!native || busy || !preview.value?.byteCount} onClick={() => submit('send', null)}>持续发送</button></div>
+          <div className={styles.sendActions}><button className={styles.primary} disabled={!native || busy || !preview.value?.byteCount} onClick={() => submit('send', 1)}>发送一次</button><button disabled={broadcast || !native || busy || !preview.value?.byteCount} onClick={() => submit('send', draft.repeatCount)}>重复发送</button><button disabled={broadcast || !native || busy || !preview.value?.byteCount} onClick={() => submit('send', null)}>持续发送</button></div>
+          {broadcast && <small className={styles.multicastHint}>广播仅支持单次发送，每次都需要确认。</small>}
           <div className={styles.stopActions}><button disabled={!sending || stopping.current} onClick={stopSending}>停止发送</button><button className={styles.stop} disabled={!native || stopping.current || (!busy && !ownsSession.current)} onClick={() => void stop()}>停止 / 断开</button></div>
           {progress && <small className={styles.runProgress} role="status">{progress}</small>}
           {errors.send && <p className={styles.error} role="alert">{errors.send}</p>}
@@ -465,12 +524,18 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
       if (pending.changedBinding) { setDraft(pending.packet); editRevision.current += 1; } void execute(pending);
     }}>
       {review && <div className={styles.reviewContent}>
-        <p>{review.action === 'join' ? '加入组播并开始监听，不发送编辑区数据。' : review.action === 'connect' ? '建立连接或开始监听，不发送编辑区数据。' : '按以下配置发送；加入组播不是发送的必要步骤。'}</p>
+        <p>{review.action === 'join' ? '加入组播并开始监听，不发送编辑区数据。' : review.action === 'connect' ? '建立连接或开始监听，不发送编辑区数据。' :
+          review.options.allowBroadcast ? '确认后仅广播一次，同一网段的多台设备可能收到此报文。' :
+          review.options.multicastInterface ? '按以下配置发送；加入组播不是发送的必要步骤。' : '请核对本次发送的目标和内容。'}</p>
+        {review.options.allowBroadcast && <p className={styles.warning}>{review.packet.host === '255.255.255.255'
+          ? '有限广播可能经所有网卡发送。只希望发往指定网段时，请取消并使用子网广播地址。'
+          : '子网广播 · 掩码 ' + selectedAdapter?.mask + '。请确认这是允许广播的网络。'}</p>}
         <dl><dt>模式 / 目标</dt><dd>{modeName(review.options.mode)}{review.options.mode !== 'tcp-server' && ' · ' + review.packet.host + ':' + review.packet.port}</dd><dt>本地网卡</dt><dd>{adapterName(review.packet.localAddress)} · {review.packet.localAddress}</dd><dt>本地监听端口</dt><dd>{review.options.localPort || '系统分配（0）'}</dd>{review.options.mode === 'udp' && isMulticastHost(review.packet.host) && <><dt>组播 TTL</dt><dd>{review.packet.multicastTtl}</dd></>}{review.action === 'send' && <>{review.options.mode === 'tcp-server' && <><dt>目标客户端</dt><dd>{review.peerIds.map((id) => { const peer = peers.find((item) => item.id === id); return peer ? peer.address + ':' + peer.port : id + '（已断开）'; }).join('、')}</dd></>}<dt>发送内容</dt><dd>{encodeNetworkPayload(review.packet).byteCount} 字节 × {review.count === null ? '持续发送（直到停止）' : review.count + ' 次'}</dd><dt>发送间隔</dt><dd>{review.packet.intervalMs} 毫秒</dd></>}</dl>
         {review.changedBinding && <p>旧草稿绑定了 127.0.0.1，仅限本机。确认后将改为自动网卡，不会修改目标地址、端口或报文。</p>}
         {review.action === 'join' && <p>只有发往本地监听端口的组播才会被接收；端口 0 不会自动监听目标端口 {review.packet.port}。可取消后点击“同目标端口”。</p>}
         {review.action === 'join' && ready(snapshot) && <p>加入将重建当前 UDP 会话；配置未变时保留已分配的本地端口，切换期间可能错过入站数据。</p>}
-        <p>确认即允许本次配置使用所选网卡收发；停止或变更配置后需重新确认。不会修改防火墙。</p>
+        {bindingWarning && review.options.mode !== 'tcp-server' && <p>网卡信息已变化，确认后将重新建立会话。</p>}
+        <p>{review.options.allowBroadcast ? '广播不会自动重复，下一次发送仍需确认。' : '确认即允许本次配置使用所选网卡收发；停止或变更配置后需重新确认。'}不会修改防火墙。</p>
       </div>}
     </ConfirmDialog>
     <ConfirmDialog open={!!deleteTarget} title="删除报文模板？" confirmLabel="删除模板" onCancel={() => setDeleteTarget(null)} onConfirm={() => {

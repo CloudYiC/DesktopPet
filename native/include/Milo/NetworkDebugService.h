@@ -25,6 +25,11 @@ struct NetworkDebugStartOptions {
   std::uint16_t remotePort{};
   /// Explicit consent required before binding outside loopback.
   bool allowLan{};
+  /// Separate, session-scoped consent for a fixed IPv4 UDP broadcast target.
+  bool allowBroadcast{};
+  /// Freeze the adapter shown in the consent dialog, even before initial bind.
+  std::uint32_t broadcastIndex{};
+  int broadcastPrefix{-1};
   /// UDP IPv4 multicast send/join interface; empty/0.0.0.0 uses system route.
   std::string multicastInterface;
   /// Empty sends only; numeric 224/4 explicitly requests receive membership.
@@ -36,6 +41,9 @@ struct NetworkDebugStartOptions {
 struct NetworkDebugInterface {
   std::string name;
   std::string address;
+  std::string mask;
+  std::string gateway;
+  int prefixLength{-1};
   std::uint32_t index{};
   bool loopback{};
 };

@@ -167,6 +167,10 @@ export interface NetworkStartOptions {
   remotePort: number;
   /** Required before binding a listener to a non-loopback interface. */
   allowLan: boolean;
+  /** Session permission only. Never persisted in a packet template. */
+  allowBroadcast?: boolean;
+  broadcastIndex?: number;
+  broadcastPrefix?: number;
   multicastInterface?: string;
   multicastGroup?: string;
   multicastTtl?: number;
@@ -178,6 +182,9 @@ export interface NetworkInterface {
   address: string;
   index: number;
   loopback: boolean;
+  prefixLength?: number;
+  mask?: string;
+  gateway?: string;
 }
 
 /** One TCP client accepted by the local server, or the active remote peer. */

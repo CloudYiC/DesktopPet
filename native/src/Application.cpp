@@ -587,7 +587,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.6.1";
+    const std::string marker = "CuteYiyiDesktopPet 1.7.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 
@@ -1024,6 +1024,8 @@ void Application::HandleWebMessage(WebViewWindow& source,
       nlohmann::json items = nlohmann::json::array();
       for (const NetworkDebugInterface& adapter : adapters) {
         items.push_back({{"name", adapter.name}, {"address", adapter.address},
+                         {"prefixLength", adapter.prefixLength}, {"mask", adapter.mask},
+                         {"gateway", adapter.gateway},
                          {"index", adapter.index}, {"loopback", adapter.loopback}});
       }
       source.PostJson(nlohmann::json{{"type", "network.interfaces.result"},
@@ -1038,6 +1040,8 @@ void Application::HandleWebMessage(WebViewWindow& source,
       std::string multicastInterface;
       std::string multicastGroup;
       std::int64_t multicastTtl = 1;
+      std::int64_t broadcastIndex = 0;
+      std::int64_t broadcastPrefix = -1;
       std::int64_t localPort = -1;
       std::int64_t remotePort = -1;
       bool allowLan = false;
@@ -1051,7 +1055,11 @@ void Application::HandleWebMessage(WebViewWindow& source,
           TryReadJsonInteger(payload, "localPort", 0, 65535, &localPort) &&
           TryReadJsonInteger(payload, "remotePort", 0, 65535,
                              &remotePort) &&
-          allowLanValue != payload.end() && allowLanValue->is_boolean();
+          allowLanValue != payload.end() && allowLanValue->is_boolean() &&
+          (!payload.contains("allowBroadcast") || payload.at("allowBroadcast").is_boolean()) &&
+          (!payload.value("allowBroadcast", false) ||
+           (TryReadJsonInteger(payload, "broadcastIndex", 1, 0xffffffffLL, &broadcastIndex) &&
+            TryReadJsonInteger(payload, "broadcastPrefix", -1, 32, &broadcastPrefix)));
       const bool validMulticastShape = payload.is_object() &&
           (!payload.contains("multicastInterface") ||
            TryReadJsonString(payload, "multicastInterface", &multicastInterface)) &&
@@ -1066,6 +1074,9 @@ void Application::HandleWebMessage(WebViewWindow& source,
       options.localHost = localHost;
       options.remoteHost = remoteHost;
       options.allowLan = allowLan;
+      options.allowBroadcast = validShape && payload.value("allowBroadcast", false);
+      options.broadcastIndex = static_cast<std::uint32_t>(broadcastIndex);
+      options.broadcastPrefix = static_cast<int>(broadcastPrefix);
       options.multicastInterface = multicastInterface;
       options.multicastGroup = multicastGroup;
       options.multicastTtl = static_cast<int>(multicastTtl);

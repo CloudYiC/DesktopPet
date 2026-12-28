@@ -15,8 +15,8 @@ const { chromium } = require('playwright');
     const state = window.__packetFixture = { requests: [], clipboard: [], snapshot: { ...stopped }, queue: [], pending: [],
       failNextStart: '', failNextSend: '', failJoinOnReady: '', readyDelayPolls: 3, txDelayPolls: 3, readyRemaining: 0,
       holdReady: false, holdTx: false, sequence: 0,
-      interfaces: [{ name: 'Synthetic WLAN', address: '192.0.2.6', index: 42, loopback: false },
-        { name: 'Synthetic Ethernet', address: '198.51.100.9', index: 77, loopback: false },
+      interfaces: [{ name: 'Synthetic WLAN', address: '192.0.2.6', index: 42, loopback: false, prefixLength: 25, mask: '255.255.255.128', gateway: '192.0.2.1' },
+        { name: 'Synthetic Ethernet', address: '198.51.100.9', index: 77, loopback: false, prefixLength: 24, mask: '255.255.255.0', gateway: '' },
         { name: 'Loopback', address: '127.0.0.1', index: 1, loopback: true }] };
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value) => state.clipboard.push(String(value)) } });
     if (!window.chrome) window.chrome = {};
@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
         setTimeout(() => {
           let message = '', result;
           if (request.type === 'network.interfaces') {
-            result = { interfaces: state.interfaces };
+            result = { interfaces: structuredClone(state.interfaces) };
           } else if (request.type === 'network.start') {
             message = state.failNextStart; state.failNextStart = '';
             if (!message) {
@@ -296,8 +296,54 @@ const { chromium } = require('playwright');
     const stoppedAt = await count('network.send'); await page.waitForTimeout(550);
     assert.equal(await count('network.send'), stoppedAt, 'stop invalidates all future repeat sends');
 
+    // Simulate a /25 network, including adapter changes while a confirmation is open.
+    await page.getByRole('tab', { name: 'UDP', exact: true }).click();
+    const kind = () => page.getByTestId('udp-destination').innerText();
+    await field('目标地址').fill('192.0.2.31');
+    assert.equal(await kind(), '单播');
+    await field('发送网卡').selectOption('192.0.2.6');
+    const details = workspace().locator('details').filter({ hasText: '网卡详情' });
+    await details.locator('summary').click();
+    assert.match(await details.innerText(), /255\.255\.255\.128.*192\.0\.2\.1/);
+    await details.locator('summary').click();
+    const broadcastBase = await effectSnapshot();
+    await button('填入子网广播地址').click();
+    assert.equal(await field('目标地址').inputValue(), '192.0.2.127');
+    assert.equal(await kind(), '子网广播');
+    assert.ok(await button('持续发送').isDisabled() && await button('重复发送').isDisabled());
+    await button('发送一次').click(); await consentDialog().waitFor();
+    assert.match(await consentDialog().innerText(), /子网广播.*255\.255\.255\.128/);
+    await page.evaluate(() => {
+      window.__packetFixture.interfaces[0].address = '192.0.2.7';
+      window.dispatchEvent(new Event('focus'));
+    });
+    await consentDialog().waitFor({ state: 'hidden' });
+    assert.equal(await field('发送网卡').inputValue(), '192.0.2.6', 'adapter changes never change the draft');
+    await button('发送一次').click();
+    assert.deepEqual(await effectSnapshot(), broadcastBase, 'invalidated consent cannot start, stop or send');
+    await field('发送网卡').selectOption('192.0.2.7');
+    await button('发送一次').click(); await confirmExternal(); await waitEnabled();
+    assert.equal((await request('network.start')).payload.allowBroadcast, true);
+    assert.equal((await request('network.start')).payload.broadcastIndex, 42);
+    assert.equal((await request('network.start')).payload.broadcastPrefix, 25);
+    assert.equal((await request('network.start')).payload.localHost, '192.0.2.7');
+    await button('发送一次').click(); await consentDialog().waitFor();
+    await consentDialog().getByRole('button', { name: '取消' }).click();
+    assert.equal(await count('network.send'), broadcastBase[1] + 1, 'same broadcast session also requires confirmation');
+    await field('目标地址').fill('255.255.255.255');
+    assert.equal(await kind(), '有限广播');
+    await button('发送一次').click(); await consentDialog().waitFor();
+    assert.match(await consentDialog().innerText(), /所有网卡/);
+    await consentDialog().getByRole('button', { name: '取消' }).click();
+    const beforeChange = await effectSnapshot();
+    await page.evaluate(() => { window.__packetFixture.interfaces[0].address = '192.0.2.6'; });
+    await page.waitForFunction(() => document.querySelector('[aria-label="发送网卡"] option[value="192.0.2.6"]'));
+    assert.deepEqual(await effectSnapshot(), beforeChange, 'periodic refresh does not restart the session');
+    await stop(); await field('发送网卡').selectOption('127.0.0.1');
+
     // Multicast and LAN operations are simulated; no Winsock socket is opened.
     await page.getByRole('tab', { name: 'UDP', exact: true }).click(); await field('目标地址').fill('224.20.20.20');
+    assert.equal(await kind(), '组播');
     await field('目标端口').fill('24576');
     const lanBase = await count('network.start'), lanSendBase = await count('network.send'), stopBeforeConsent = await count('network.stop');
     await button('发送一次').click(); await consentDialog().waitFor();
@@ -312,6 +358,7 @@ const { chromium } = require('playwright');
     await button('发送一次').click(); await confirmExternal(); await waitEnabled();
     assert.equal(await field('发送网卡').inputValue(), '0.0.0.0', 'confirmed legacy loopback draft migrates to automatic adapter');
     assert.equal((await request('network.start')).payload.multicastInterface, '0.0.0.0');
+    assert.equal((await request('network.start')).payload.allowBroadcast, false);
     assert.equal((await request('network.start')).payload.remotePort, 24576, 'migration never rewrites the destination port');
     assert.equal((await request('network.send')).payload.dataHex, '00ff41', 'migration never rewrites packet bytes');
     assert.equal(await page.evaluate(() => localStorage.getItem('cloudyi.packet-sender.library.v1')), preservedLegacyLibrary,

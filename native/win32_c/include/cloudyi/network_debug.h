@@ -57,6 +57,9 @@ typedef struct cy_net_poll_entry {
 typedef struct cy_net_interface {
   char name[768];
   char address[16];
+  char mask[16];
+  char gateway[16];
+  int prefix_length;
   uint32_t index;
   int loopback;
 } cy_net_interface;
@@ -66,6 +69,11 @@ int cy_net_interfaces(cy_net_interface *interfaces, size_t capacity,
                       int *error_code);
 int cy_net_ipv4_is_address(const char *text);
 int cy_net_ipv4_is_multicast(const char *text);
+/* Limited broadcast, or a directed broadcast with at least two host bits. */
+int cy_net_ipv4_is_broadcast_for(const char *target, const char *address,
+                                 int prefix_length);
+/* Caller must validate the bound source, fixed target and user consent first. */
+int cy_net_enable_broadcast(cy_net_socket socket, int *error_code);
 /* Empty/0.0.0.0 selects the route; other addresses must be currently local. */
 int cy_net_validate_multicast_interface(const char *interface_address,
                                         int *error_code);

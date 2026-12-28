@@ -99,12 +99,12 @@ function integer(value: unknown, label: string, min: number, max: number): numbe
   return value;
 }
 
-function validIPv4(value: string): boolean {
+export function validIPv4(value: string): boolean {
   const parts = value.split('.');
   return parts.length === 4 && parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
 }
 
-function hostValue(value: unknown): string {
+export function hostValue(value: unknown): string {
   const host = stringValue(value, '目标地址', 253).trim();
   if (validIPv4(host)) return host;
   // No URL, path, shell syntax, IPv6, port suffix or ambiguous shortened numeric IPv4.

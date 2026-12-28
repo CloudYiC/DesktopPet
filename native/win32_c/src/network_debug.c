@@ -78,6 +78,42 @@ int cy_net_ipv4_is_multicast(const char *text) {
          (ntohl(address.s_addr) & 0xf0000000UL) == 0xe0000000UL;
 }
 
+static unsigned long cy_ipv4_mask(int prefix_length) {
+  return prefix_length > 0 && prefix_length <= 32
+      ? 0xffffffffUL << (32 - prefix_length) : 0UL;
+}
+
+static void cy_format_ipv4(char *output, size_t size, unsigned long value) {
+  (void)_snprintf_s(output, size, _TRUNCATE, "%lu.%lu.%lu.%lu",
+      value >> 24U, (value >> 16U) & 255UL, (value >> 8U) & 255UL, value & 255UL);
+}
+
+int cy_net_ipv4_is_broadcast_for(const char *target, const char *address,
+                                 int prefix_length) {
+  IN_ADDR destination;
+  IN_ADDR source;
+  unsigned long local;
+  unsigned long remote;
+  if (!cy_parse_ipv4(target, &destination) || !cy_parse_ipv4(address, &source)) return 0;
+  local = ntohl(source.s_addr);
+  remote = ntohl(destination.s_addr);
+  if ((local >> 24U) == 0 || (local >> 24U) == 127 || (local >> 24U) >= 224) return 0;
+  if (remote == INADDR_BROADCAST) return 1;
+  return prefix_length >= 1 && prefix_length <= 30 && (remote >> 24U) < 224 &&
+         remote == (local | ~cy_ipv4_mask(prefix_length));
+}
+
+int cy_net_enable_broadcast(cy_net_socket socket_value, int *error_code) {
+  const BOOL enable = TRUE;
+  if (setsockopt(cy_native_socket(socket_value), SOL_SOCKET, SO_BROADCAST,
+                 (const char *)&enable, (int)sizeof(enable)) == SOCKET_ERROR) {
+    cy_store_error(error_code, WSAGetLastError());
+    return 0;
+  }
+  cy_store_error(error_code, 0);
+  return 1;
+}
+
 int cy_net_interfaces(cy_net_interface *interfaces, size_t capacity,
                       int *error_code) {
   ULONG buffer_size = 15000UL;
@@ -98,7 +134,8 @@ int cy_net_interfaces(cy_net_interface *interfaces, size_t capacity,
       return -1;
     }
     result = GetAdaptersAddresses(AF_INET,
-        GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+        GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER |
+        GAA_FLAG_INCLUDE_GATEWAYS,
         NULL, buffer, &buffer_size);
     if (result != NO_ERROR) {
       free(buffer);
@@ -115,7 +152,16 @@ int cy_net_interfaces(cy_net_interface *interfaces, size_t capacity,
   }
   for (adapter = buffer; adapter != NULL; adapter = adapter->Next) {
     IP_ADAPTER_UNICAST_ADDRESS *unicast;
+    IP_ADAPTER_GATEWAY_ADDRESS *gateway;
+    char gateway_text[16] = {0};
     if (adapter->OperStatus != IfOperStatusUp) continue;
+    for (gateway = adapter->FirstGatewayAddress; gateway != NULL; gateway = gateway->Next) {
+      const struct sockaddr_in *ip = (const struct sockaddr_in *)gateway->Address.lpSockaddr;
+      if (ip == NULL || gateway->Address.iSockaddrLength < (int)sizeof(*ip) ||
+          ip->sin_family != AF_INET || ip->sin_addr.s_addr == INADDR_ANY) continue;
+      cy_format_ipv4(gateway_text, sizeof(gateway_text), ntohl(ip->sin_addr.s_addr));
+      break;
+    }
     for (unicast = adapter->FirstUnicastAddress; unicast != NULL;
          unicast = unicast->Next) {
       const struct sockaddr_in *address;
@@ -135,9 +181,12 @@ int cy_net_interfaces(cy_net_interface *interfaces, size_t capacity,
       item.index = adapter->IfIndex;
       item.loopback = adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK ||
                       (value >> 24U) == 127UL;
-      (void)_snprintf_s(item.address, sizeof(item.address), _TRUNCATE,
-          "%lu.%lu.%lu.%lu", value >> 24U, (value >> 16U) & 255UL,
-          (value >> 8U) & 255UL, value & 255UL);
+      cy_format_ipv4(item.address, sizeof(item.address), value);
+      item.prefix_length = unicast->OnLinkPrefixLength <= 32 ? unicast->OnLinkPrefixLength : -1;
+      if (item.prefix_length >= 0) {
+        cy_format_ipv4(item.mask, sizeof(item.mask), cy_ipv4_mask(item.prefix_length));
+      }
+      memcpy(item.gateway, gateway_text, sizeof(item.gateway));
       if (adapter->FriendlyName != NULL) {
         if (!WideCharToMultiByte(CP_UTF8, 0, adapter->FriendlyName, -1,
               item.name, (int)sizeof(item.name), NULL, NULL)) item.name[0] = '\0';

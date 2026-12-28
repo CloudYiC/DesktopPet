@@ -183,6 +183,58 @@ std::size_t EventStorageBytes(const NetworkDebugEvent& event) {
          event.peerLabel.size() + event.dataHex.size() + event.message.size();
 }
 
+// A host name may resolve to a local subnet broadcast. Check its numeric
+// destination too, and never give a name-based session SO_BROADCAST.
+bool ValidateUdpTarget(const NetworkDebugStartOptions& options,
+                       const std::string& target,
+                       std::string* error) {
+  if (options.allowBroadcast &&
+      (!options.allowLan || !options.broadcastIndex || !cy_net_ipv4_is_address(options.localHost.c_str()) ||
+       !cy_net_ipv4_is_address(target.c_str()) || target != options.remoteHost ||
+       !options.multicastInterface.empty() || !options.multicastGroup.empty() ||
+       options.multicastTtl != 1 || cy_net_ipv4_is_multicast(target.c_str()))) {
+    if (error) *error = "广播仅允许使用明确授权的本机 IPv4 和广播地址，不能与组播设置混用。";
+    return false;
+  }
+  if (!cy_net_ipv4_is_address(target.c_str()) || cy_net_ipv4_is_multicast(target.c_str())) {
+    return true;
+  }
+  if (target == "0.0.0.0") {
+    if (error) *error = "0.0.0.0 仅用于本地绑定，请填写 UDP 目标地址。";
+    return false;
+  }
+  if (!options.allowBroadcast && target == "255.255.255.255") {
+    if (error) *error = "发送 UDP 广播前请选择本机网卡并确认广播。";
+    return false;
+  }
+  std::string readError;
+  const std::vector<NetworkDebugInterface> adapters = NetworkDebugService::Interfaces(&readError);
+  if (!readError.empty()) {
+    if (error) *error = readError;
+    return false;
+  }
+  bool matched = false;
+  for (const NetworkDebugInterface& adapter : adapters) {
+    if (options.allowBroadcast && !adapter.loopback && adapter.address == options.localHost &&
+        (adapter.index != options.broadcastIndex || adapter.prefixLength != options.broadcastPrefix)) {
+      if (error) *error = "广播网卡或掩码已变化，或多张网卡使用同一 IP。请刷新后重新确认。";
+      return false;
+    }
+    if (adapter.loopback || !cy_net_ipv4_is_broadcast_for(
+            target.c_str(), adapter.address.c_str(), adapter.prefixLength)) continue;
+    if (!options.allowBroadcast) {
+      if (error) *error = "目标是本机网段的广播地址，请选中对应网卡并确认广播。";
+      return false;
+    }
+    if (adapter.address == options.localHost) matched = true;
+  }
+  if (options.allowBroadcast && !matched) {
+    if (error) *error = "广播地址与当前网卡不匹配，请刷新网卡并重新确认。";
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 class NetworkDebugService::Impl final {
@@ -198,6 +250,8 @@ class NetworkDebugService::Impl final {
     options.localHost = NormalizeHost(options.localHost);
     options.remoteHost = NormalizeHost(options.remoteHost);
     if (!ValidateOptions(&options, error)) return false;
+    if (options.mode == "udp" &&
+        !ValidateUdpTarget(options, options.remoteHost, error)) return false;
 
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -400,6 +454,10 @@ class NetworkDebugService::Impl final {
     }
     if (options->multicastTtl < 0 || options->multicastTtl > 255) {
       if (error != nullptr) *error = "组播 TTL 必须为 0 到 255。";
+      return false;
+    }
+    if (options->allowBroadcast && options->mode != "udp") {
+      if (error) *error = "广播授权仅适用于 UDP。";
       return false;
     }
     if (options->mode != "udp" && (!options->multicastInterface.empty() ||
@@ -799,8 +857,15 @@ class NetworkDebugService::Impl final {
 
     for (int remoteIndex = 0; remoteIndex < remoteCount; ++remoteIndex) {
       const int family = cy_net_address_family(&remoteAddresses[remoteIndex]);
+      const std::string target = DescribeAddress(remoteAddresses[remoteIndex]).host;
+      std::string targetError;
+      if ((options_.allowBroadcast || target != options_.remoteHost) &&
+          !ValidateUdpTarget(options_, target, &targetError)) {
+        FailSession(targetError);
+        return false;
+      }
       const bool multicast = !options_.multicastGroup.empty() ||
-          cy_net_ipv4_is_multicast(DescribeAddress(remoteAddresses[remoteIndex]).host.c_str());
+          cy_net_ipv4_is_multicast(target.c_str());
       if (multicast && !options_.allowLan &&
           (!IsObviousLoopbackHost(options_.localHost) ||
            !IsObviousLoopbackHost(options_.multicastInterface))) {
@@ -812,11 +877,21 @@ class NetworkDebugService::Impl final {
             !BindingAllowed(localAddresses[localIndex])) {
           continue;
         }
+        if (options_.allowBroadcast &&
+            DescribeAddress(localAddresses[localIndex]).host != options_.localHost) {
+          FailSession("广播来源与选中的 IPv4 网卡不一致。");
+          return false;
+        }
         cy_net_socket candidate =
             cy_net_open_socket(&remoteAddresses[remoteIndex], &error);
         if (candidate == CY_NET_INVALID_SOCKET) continue;
         if (!PrepareSocket(candidate, true, &error) ||
             !cy_net_bind(candidate, &localAddresses[localIndex], &error)) {
+          cy_net_close(candidate);
+          continue;
+        }
+        if (options_.allowBroadcast && !cy_net_enable_broadcast(candidate, &error)) {
+          failedAction = "启用 UDP 广播";
           cy_net_close(candidate);
           continue;
         }
@@ -1212,8 +1287,17 @@ class NetworkDebugService::Impl final {
   }
 
   bool FlushUdp() {
-    const std::string label = EndpointLabel(DescribeAddress(udpTarget_));
+    const EndpointText target = DescribeAddress(udpTarget_);
+    const std::string label = EndpointLabel(target);
     while (!udpSends_.empty()) {
+      // DHCP, adapter replacement or a prefix change can turn a previously
+      // approved broadcast into unicast. Recheck before each broadcast only.
+      std::string targetError;
+      if (options_.allowBroadcast &&
+          !ValidateUdpTarget(options_, target.host, &targetError)) {
+        FailSession(targetError);
+        return false;
+      }
       PendingSend& pending = udpSends_.front();
       std::size_t sent = 0;
       int error = 0;
@@ -1356,6 +1440,9 @@ std::vector<NetworkDebugInterface> NetworkDebugService::Interfaces(std::string* 
     NetworkDebugInterface item;
     item.name = native[index].name;
     item.address = native[index].address;
+    item.mask = native[index].mask;
+    item.gateway = native[index].gateway;
+    item.prefixLength = native[index].prefix_length;
     item.index = native[index].index;
     item.loopback = native[index].loopback != 0;
     result.push_back(item);

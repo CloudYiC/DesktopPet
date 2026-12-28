@@ -4,7 +4,8 @@
 
 ## 当前功能
 
-- 当前桌面版本为 **v1.6.1**。在「网络协议 → [十六进制报文分析器](docs/packet-inspector.md)」直接粘贴自己的报文。选中字节后，在「数值解读」对照大小端、整数与浮点数。修改输入或解析起点时清除旧结果；需要向模型提问时，先打开「问依依」，再选择引用范围。
+- 当前桌面版本为 **v1.7.0**。在「网络协议 → [网络调试助手](docs/network-debugger.md)」查看本机网卡、子网掩码和网关，识别 UDP 单播、组播和广播。广播仅可逐次确认发送。标题旁的「依依课堂」提供离线通信演示。
+- 在「网络协议 → [十六进制报文分析器](docs/packet-inspector.md)」直接粘贴自己的报文。选中字节后，在「数值解读」对照大小端、整数与浮点数。修改输入或解析起点时清除旧结果；需要向模型提问时，先打开「问依依」，再选择引用范围。
 - 在「网络协议 → 串口调试助手 → [依依课堂](docs/device-debuggers.md#依依课堂)」离线试一试：同样输入 `41`，文本和 HEX 各会发出几个字节？首课内置中文讲解视频、互动演示和随堂练习，不操作真实串口。也可选择本机 MP4，或主动打开 B 站串口课程。
 - 在「系统工具 → 系统中心 → [网卡与 IPv4](docs/system-permissions.md#网卡与-ipv4)」查看网卡总数、连接状态、地址、子网掩码、网关及 DNS。支持为符合条件的 Windows 网卡配置 DHCP 或静态 IPv4，并单独设置 DNS。应用更改需要确认和管理员权限，可能中断当前连接。
 - 在「网络协议 → [串口调试助手](docs/device-debuggers.md#串口调试助手)」内选择通用串口、RS-232、RS-422 或 RS-485，查看接线示意。两线 RS-485 支持转换器自动收发或 RTS 控制方向。支持定长 / HEX 帧尾分帧、CRC-16/MODBUS 追加与校验、通信异常统计。仍需与设备电平匹配的串口或转换器。
@@ -195,7 +196,7 @@ Evergreen Standalone Installer（x64）。打包前验证两个微软前置程�
 生成结果位于：
 
 ```text
-out/dist/CloudYiAssistant-Setup-1.6.1.exe
+out/dist/CloudYiAssistant-Setup-1.7.0.exe
 ```
 
 安装包支持 Windows 10/11 x64，并提供：
@@ -220,7 +221,7 @@ out/dist/CloudYiAssistant-Setup-1.6.1.exe
 
 ## 在另一台电脑安装
 
-把单个 `CloudYiAssistant-Setup-1.6.1.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
+把单个 `CloudYiAssistant-Setup-1.7.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
 按向导安装即可，不需要复制源码、`ui` 文件夹或另外下载运行库。当前个人构建没有购买代码签名
 证书，因此 Windows SmartScreen 可能显示“未知发布者”；确认安装包来自可信来源后，
 可以选择“更多信息”继续运行。正式公开分发前建议为安装包添加 Authenticode 签名。

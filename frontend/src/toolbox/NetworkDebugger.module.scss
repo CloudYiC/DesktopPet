@@ -30,6 +30,17 @@
 .interfaceRow { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; margin-top: 8px; }
 .interfaceRow label, .localRow label { display: grid; gap: 4px; min-width: 0; color: p.$muted; font-size: .75rem; }
 .interfaceRow button { min-height: 36px; }
+.adapterDetails { margin-top: 8px; font-size: .75rem; line-height: 1.65; color: p.$muted; overflow-wrap: anywhere; }
+.adapterDetails summary { cursor: pointer; color: p.$deep; }
+.adapterDetails summary span { margin-left: 10px; color: p.$muted; }
+.adapterDetails > div { display: grid; margin-top: 4px; padding: 7px 9px; border-radius: 6px; background: p.$surface; }
+.adapterDetails strong { color: p.$ink; }
+.adapterDetails > div[data-selected=true] { background: p.$teal-soft; }
+.destination { display: flex; align-items: center; gap: 5px 10px; flex-wrap: wrap; margin-top: 7px; font-size: .75rem; }
+.destination strong { padding: 3px 8px; border-radius: 5px; background: p.$teal-soft; color: p.$deep; }
+.destination[data-broadcast=true] strong { background: p.$amber-soft; color: p.$amber; }
+.destination button { min-height: 26px; padding: 2px 6px; }
+.destination span { flex-basis: 100%; color: p.$amber; line-height: 1.55; }
 .localRow { display: grid; grid-template-columns: minmax(0,1fr) auto 74px; align-items: end; gap: 7px; margin-top: 8px; }
 .localRow button { padding: 6px; min-height: 36px; }
 .multicastControls { margin-top: 10px; }

@@ -342,6 +342,18 @@ void TestMulticastValidationAndReadOnlyInterfaces() {
     Expect(!item.name.empty() && item.index != 0 &&
                cy_net_ipv4_is_address(item.address.c_str()),
            "Interface enumeration returned an invalid entry.");
+    Expect(item.prefixLength >= -1 && item.prefixLength <= 32 &&
+               (item.prefixLength < 0 ? item.mask.empty() : cy_net_ipv4_is_address(item.mask.c_str())) &&
+               (item.gateway.empty() || cy_net_ipv4_is_address(item.gateway.c_str())),
+           "Interface metadata contained an invalid prefix, mask or gateway.");
+    if (item.prefixLength >= 0) {
+      const unsigned long mask = item.prefixLength == 0 ? 0UL :
+          0xffffffffUL << (32 - item.prefixLength);
+      const std::string expected = std::to_string(mask >> 24) + "." +
+          std::to_string((mask >> 16) & 255UL) + "." +
+          std::to_string((mask >> 8) & 255UL) + "." + std::to_string(mask & 255UL);
+      Expect(item.mask == expected, "IPv4 mask did not match its prefix length.");
+    }
     if (item.loopback && item.address == "127.0.0.1") loopbackFound = true;
     int interfaceError = 0;
     Expect(cy_net_validate_multicast_interface(item.address.c_str(), &interfaceError),
@@ -391,7 +403,61 @@ void TestMulticastValidationAndReadOnlyInterfaces() {
          "Rejected options must not join or open a session.");
 }
 
-void TestMulticastSocketOptionsWithoutTraffic() {
+void TestBroadcastValidationWithoutTraffic() {
+  // Synthetic addresses only. No successful session or send is needed here.
+  Expect(cy_net_ipv4_is_broadcast_for("192.0.3.255", "192.0.2.14", 23) &&
+             !cy_net_ipv4_is_broadcast_for("192.0.2.255", "192.0.2.14", 23) &&
+             cy_net_ipv4_is_broadcast_for("192.0.2.127", "192.0.2.14", 25) &&
+             !cy_net_ipv4_is_broadcast_for("192.0.2.127", "192.0.2.137", 25) &&
+             cy_net_ipv4_is_broadcast_for("192.0.2.15", "192.0.2.14", 30) &&
+             !cy_net_ipv4_is_broadcast_for("192.0.2.15", "192.0.2.14", 31) &&
+             !cy_net_ipv4_is_broadcast_for("192.0.2.14", "192.0.2.14", 32) &&
+             !cy_net_ipv4_is_broadcast_for("192.0.2.255", "192.0.2.14", -1),
+         "Directed broadcasts must match the source subnet and prefix.");
+  Expect(cy_net_ipv4_is_broadcast_for("255.255.255.255", "192.0.2.14", 32) &&
+             !cy_net_ipv4_is_broadcast_for("255.255.255.255", "0.0.0.0", 24) &&
+             !cy_net_ipv4_is_broadcast_for("255.255.255.255", "127.0.0.1", 8) &&
+             !cy_net_ipv4_is_broadcast_for("255.255.255.255", "224.0.0.2", 24) &&
+             !cy_net_ipv4_is_broadcast_for("192.0.2.0255", "192.0.2.14", 24),
+         "Limited broadcast or strict address validation failed.");
+
+  milo::NetworkDebugService service;
+  std::string error;
+  milo::NetworkDebugStartOptions options = UdpOptions(0, 9);
+  options.remoteHost = "255.255.255.255";
+  options.allowLan = true;
+  Expect(!service.Start(options, &error), "LAN access was mistaken for broadcast consent.");
+  options.allowBroadcast = true;
+  Expect(!service.Start(options, &error), "Broadcast consent without an adapter identity was accepted.");
+  options.broadcastIndex = 42;
+  options.broadcastPrefix = 24;
+  Expect(!service.Start(options, &error), "Loopback broadcast was accepted.");
+  options.localHost = "0.0.0.0";
+  Expect(!service.Start(options, &error), "Wildcard broadcast source was accepted.");
+  options.localHost = "192.0.2.14";
+  options.allowLan = false;
+  Expect(!service.Start(options, &error), "Broadcast without LAN access was accepted.");
+  options.allowLan = true;
+  options.remoteHost = "example.com";
+  Expect(!service.Start(options, &error), "Broadcast consent was applied to a hostname.");
+  options.remoteHost = "192.0.2.12";
+  Expect(!service.Start(options, &error), "Broadcast consent was applied to unicast.");
+  options.remoteHost = "239.255.255.255";
+  Expect(!service.Start(options, &error), "Broadcast consent was applied to multicast.");
+  options.remoteHost = "255.255.255.255";
+  options.multicastInterface = "127.0.0.1";
+  Expect(!service.Start(options, &error), "Broadcast and multicast options were mixed.");
+  options = TcpServerOptions();
+  options.allowBroadcast = true;
+  Expect(!service.Start(options, &error), "TCP server accepted UDP broadcast consent.");
+  options = TcpClientOptions(9);
+  options.allowBroadcast = true;
+  Expect(!service.Start(options, &error), "TCP client accepted UDP broadcast consent.");
+  Expect(service.Snapshot().state == "stopped" && service.Snapshot().txPackets == 0,
+         "A rejected broadcast request caused traffic.");
+}
+
+void TestUdpSocketOptionsWithoutTraffic() {
   // No multicast send, join, IGMP, wildcard bind, or physical NIC mutation.
   // The only opened socket is bound to loopback. TTL/IF are socket-local.
   int error = 0;
@@ -426,6 +492,16 @@ void TestMulticastSocketOptionsWithoutTraffic() {
          "C socket wrapper failed to reject invalid route options.");
   Expect(!cy_net_multicast_membership(socket, "239.255.42.99", "127.0.0.1", 1, &error),
          "C membership wrapper must reject a non-wildcard socket before joining.");
+  BOOL enabled = TRUE;
+  size = sizeof(enabled);
+  Expect(getsockopt(static_cast<SOCKET>(socket), SOL_SOCKET, SO_BROADCAST,
+             reinterpret_cast<char*>(&enabled), &size) == 0 && !enabled,
+         "SO_BROADCAST must stay disabled by default.");
+  size = sizeof(enabled);
+  Expect(cy_net_enable_broadcast(socket, &error) &&
+             getsockopt(static_cast<SOCKET>(socket), SOL_SOCKET, SO_BROADCAST,
+             reinterpret_cast<char*>(&enabled), &size) == 0 && enabled,
+         "SO_BROADCAST was not set on the isolated socket.");
   cy_net_close(socket);
   cy_net_cleanup();
 
@@ -458,7 +534,8 @@ int main() {
     TestValidationAndBoundedStop();
     TestPacketSenderUdpRestartAndLimits();
     TestMulticastValidationAndReadOnlyInterfaces();
-    TestMulticastSocketOptionsWithoutTraffic();
+    TestBroadcastValidationWithoutTraffic();
+    TestUdpSocketOptionsWithoutTraffic();
     std::cout << "Milo network debugging service tests passed.\n";
     return 0;
   } catch (const std::exception& error) {
