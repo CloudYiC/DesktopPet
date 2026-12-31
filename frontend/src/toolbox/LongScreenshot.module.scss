@@ -1,0 +1,193 @@
+@use '../../../shared/tool-workspace/toolPalette' as p;
+
+.workspace {
+  @include p.workspace;
+  container: long-shot / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: calc(100dvh - 28px);
+  min-height: 420px;
+  gap: 12px;
+  font-size: .8125rem;
+  > header { flex: none; }
+  p { margin: 0; }
+}
+
+.private {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: p.$teal;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+
+.actions, .guide, .zoom {
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 6px 12px;
+    color: p.$deep;
+    font: inherit;
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+    background: p.$paper;
+    border: 1px solid p.$line;
+    border-radius: 7px;
+    &:not(:disabled):hover { background: p.$teal-soft; border-color: #9bcac2; }
+    &:disabled { opacity: .55; cursor: default; }
+  }
+  .primary {
+    color: white;
+    background: p.$primary;
+    border-color: transparent;
+    &:not(:disabled):hover { color: white; background: p.$deep; border-color: transparent; }
+  }
+}
+
+.workspace :focus-visible { outline: 2px solid p.$primary; outline-offset: 2px; }
+
+.guide, .preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid p.$line;
+  border-radius: 12px;
+  background: p.$paper;
+}
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(18px, 4vh, 42px) clamp(18px, 5cqw, 60px);
+  overflow: auto;
+  text-align: center;
+  background: radial-gradient(ellipse 42% 38% at 50% 28%, #e9f6f5 0%, transparent 100%), p.$paper;
+  > * { flex-shrink: 0; }
+  h3 { margin: 0; font-size: 1.32rem; letter-spacing: .015em; line-height: 1.5; }
+  p { color: p.$muted; line-height: 1.7; }
+  .primary { gap: 9px; min-height: 44px; padding-inline: 29px; margin-top: 6px; font-size: .9375rem; font-weight: 650; }
+  .primary svg { width: 20px; height: 20px; }
+}
+
+.diagram {
+  display: block;
+  max-width: 100%;
+  width: clamp(212px, 41vh, 342px);
+  margin: auto 0 4px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 4cqw, 48px);
+  max-width: 900px;
+  width: 100%;
+  margin: clamp(14px, 3vh, 40px) 0 auto;
+  padding: clamp(18px, 3vh, 36px) 0 0;
+  border-top: 1px solid p.$line;
+  list-style: none;
+  text-align: left;
+  counter-reset: step;
+  li { position: relative; padding-left: 34px; counter-increment: step; }
+  li::before {
+    content: counter(step);
+    position: absolute;
+    top: -2px;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    font-weight: 700;
+    color: p.$deep;
+    background: p.$teal-soft;
+    border-radius: 50%;
+  }
+  strong { font-size: .9rem; line-height: 1.5; }
+  p { margin-top: 5px; }
+  kbd { padding: 1px 4px; font: 600 .75rem/1.4 Consolas, monospace; color: p.$ink; background: p.$surface; border: 1px solid p.$line; border-bottom-width: 2px; border-radius: 4px; }
+}
+
+.actions, .previewHead, .meta, .zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.actions {
+  .clear { color: p.$danger; margin-right: auto; }
+  .clear:not(:disabled):hover { background: p.$danger-soft; border-color: #eccac4; }
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  footer { color: p.$muted; padding: 9px 14px; font-size: .75rem; line-height: 1.5; }
+}
+.previewHead { padding: 9px 12px; justify-content: space-between; border-bottom: 1px solid p.$line; }
+.meta { gap: 5px 10px; font-variant-numeric: tabular-nums; }
+.meta strong { font-size: .9rem; }
+.meta span { color: p.$muted; font-size: .75rem; }
+.zoom {
+  gap: 4px;
+  button { padding: 4px 8px; min-height: 29px; background: p.$surface; border-color: transparent; }
+  button[aria-pressed=true] { color: p.$deep; background: p.$teal-soft; border-color: #b3d7d0; }
+  button[aria-label] { font-weight: 700; font-size: .9rem; width: 30px; }
+  button[aria-pressed] + button[aria-label] { margin-left: 6px; }
+  span { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
+}
+.viewport {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  min-height: 0;
+  padding: 12px;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  background: radial-gradient(#cad8e0 .8px, transparent 1px) 0 0 / 14px 14px, #eef3f6;
+  &:focus-visible { outline-offset: -2px; }
+  img { display: block; flex: none; max-width: none; max-height: none; margin: auto; box-shadow: 0 2px 10px #24354a20, 0 0 0 1px #24354a0b; }
+  p { margin: auto; color: p.$danger; }
+}
+.workspace .notice, .workspace .error {
+  max-height: 72px;
+  overflow: auto;
+  padding: 7px 10px;
+  color: p.$amber;
+  background: p.$amber-soft;
+  border-radius: 7px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.workspace .error { color: p.$danger; background: p.$danger-soft; }
+
+@media (max-height: 620px) {
+  .diagram { width: 190px; }
+  .guide { gap: 8px; padding-block: 16px; }
+  .steps { margin-top: 12px; padding-top: 15px; }
+}
+@container long-shot (max-width: 660px) {
+  .guide { gap: 8px; padding: 18px; }
+  .diagram { width: 210px; }
+  .steps { grid-template-columns: 1fr; max-width: 425px; gap: 13px; margin-top: 10px; padding-top: 18px; }
+  .steps p { margin-top: 2px; }
+  .actions button { padding-inline: 8px; }
+}
+@container long-shot (max-width: 400px) {
+  .private { display: none; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .actions .clear { margin: 0; }
+  .zoom button { padding-inline: 5px; }
+}

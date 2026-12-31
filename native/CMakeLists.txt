@@ -63,6 +63,7 @@ add_library(cloudyi_core_c STATIC
   c_core/src/modbus_protocol.c
   c_core/src/mqtt_codec.c
   c_core/src/packet_inspector.c
+  c_core/src/scroll_stitch.c
   c_core/src/pet_behavior.c
   c_core/src/sha256.c
   c_core/src/store_tools.c
@@ -132,6 +133,8 @@ add_executable(MiloDesktopPet WIN32
   src/NetworkAdapters.cpp
   src/NetworkDebugService.cpp
   src/ReminderStore.cpp
+  src/ScrollCapture.cpp
+  src/ScreenshotImage.cpp
   src/SoftwareService.cpp
   src/SystemService.cpp
   src/ToolService.cpp
@@ -175,6 +178,7 @@ target_link_libraries(MiloDesktopPet PRIVATE
   comctl32
   crypt32
   dwmapi
+  windowscodecs
   ole32
   sapi
   shell32
@@ -201,6 +205,18 @@ set_property(TARGET MiloDesktopPet PROPERTY
 )
 
 if(BUILD_TESTING)
+  add_executable(MiloScrollStitchTests tests/ScrollStitchTests.c)
+  target_link_libraries(MiloScrollStitchTests PRIVATE cloudyi_core_c)
+  add_test(NAME MiloScrollStitchTests COMMAND MiloScrollStitchTests)
+  add_executable(MiloScreenshotImageTests tests/ScreenshotImageTests.cpp src/ScreenshotImage.cpp)
+  target_include_directories(MiloScreenshotImageTests PRIVATE include)
+  target_compile_definitions(MiloScreenshotImageTests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_link_libraries(MiloScreenshotImageTests PRIVATE cloudyi_core_c windowscodecs shlwapi ole32 uuid)
+  if(MSVC)
+    target_compile_options(MiloScrollStitchTests PRIVATE /W4 /utf-8)
+    target_compile_options(MiloScreenshotImageTests PRIVATE /W4 /permissive- /utf-8)
+  endif()
+  add_test(NAME MiloScreenshotImageTests COMMAND MiloScreenshotImageTests)
   add_executable(MiloNetworkAdaptersTests tests/NetworkAdaptersTests.cpp src/NetworkAdapters.cpp)
   target_link_libraries(MiloNetworkAdaptersTests PRIVATE milo_json iphlpapi ws2_32 advapi32)
   add_executable(MiloIpv4ConfigurationTests tests/Ipv4ConfigurationTests.cpp src/Ipv4Configuration.cpp)

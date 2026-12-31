@@ -25,6 +25,7 @@
 #include "Milo/MqttDebugService.h"
 #include "Milo/ModbusDebugService.h"
 #include "Milo/SoftwareService.h"
+#include "Milo/ScrollCapture.h"
 #include "Milo/WebViewWindow.h"
 
 namespace milo {
@@ -114,6 +115,10 @@ class Application final {
   void CancelSoftwareScan(bool waitForWorker = false);
   void DrainSoftwareScan();
   void DrainIpv4Change();
+  void HandleScreenshot(WebViewWindow& source, const std::string& type,
+                        const nlohmann::json& payload);
+  void DrainScreenshot();
+  void ReleaseScreenshot();
   bool IsDashboardOnDesktop() const;
   void SetPetHiddenByUser(bool hidden);
   void OpenWorkspaceDestination(const std::string& destination,
@@ -145,6 +150,16 @@ class Application final {
   HWND softwareScanWindow_{};
   std::future<std::string> ipv4Change_;
   HWND ipv4Window_{};
+  struct ScreenshotReply {
+    std::shared_ptr<ScrollCaptureResult> image;
+    std::string preview;
+    std::string error;
+  };
+  std::future<ScreenshotReply> screenshotTask_;
+  std::shared_ptr<ScrollCaptureResult> screenshot_;
+  std::string screenshotId_;
+  std::string screenshotRequest_;
+  bool selectingScreenshot_{};
   /// Owns the bounded asynchronous Winsock session used by Network Debugger.
   NetworkDebugService networkDebugService_;
   /// Desktop-only sessions; each service owns its worker and bounded queues.

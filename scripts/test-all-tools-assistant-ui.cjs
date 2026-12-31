@@ -22,7 +22,10 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:18779/?mode=dashboard');
     await page.getByRole('heading',{name:'MQTT 调试助手',exact:true}).waitFor();
     await page.getByRole('button',{name:/^工具首页/}).click();
-    const names = await page.getByRole('article').locator('h3').allTextContents();
+    const catalog = await page.getByRole('article').locator('h3').allTextContents();
+    assert.equal(catalog.length, 22);
+    assert.ok(catalog.includes('长截图'));
+    const names = catalog.filter(name => name !== '长截图'); // the capture surface has no AI context
     assert.equal(names.length,21);
     const overflow = [];
     for (const name of names) {

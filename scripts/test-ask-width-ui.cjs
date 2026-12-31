@@ -73,7 +73,10 @@ const { UDP_HEX } = require('./packet-fixture.cjs');
 
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:18779/?mode=dashboard');
     await home();
-    const names = await page.getByRole('article').locator('h3').allTextContents();
+    const catalog = await page.getByRole('article').locator('h3').allTextContents();
+    assert.equal(catalog.length, 22);
+    assert.ok(catalog.includes('长截图'));
+    const names = catalog.filter(name => name !== '长截图'); // the capture surface has no AI context
     assert.equal(names.length, 21);
     const innerChecks = [];
     for (const name of names) {

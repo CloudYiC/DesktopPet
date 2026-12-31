@@ -324,6 +324,7 @@ if (nativeBridge) {
         message.type.startsWith('system.ipv4.apply.') ||
         message.type.startsWith('database.') ||
         message.type.startsWith('image.') ||
+        message.type.startsWith('screenshot.') ||
         message.type.startsWith('software.') ||
         message.type.startsWith('network.') ||
         message.type.startsWith('serial.') ||

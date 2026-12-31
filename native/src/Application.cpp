@@ -19,6 +19,7 @@
 #include "Milo/ImageService.h"
 #include "Milo/Ipv4Configuration.h"
 #include "Milo/NetworkAdapters.h"
+#include "Milo/ScreenshotImage.h"
 #include "Milo/SystemService.h"
 #include "Milo/ToolService.h"
 #include "Milo/Utils.h"
@@ -556,6 +557,8 @@ Application::Application(HINSTANCE instance) : instance_(instance) {
 }
 
 Application::~Application() {
+  ReleaseScreenshot();
+  if (screenshotTask_.valid()) screenshotTask_.wait();
   askYiyiService_.Cancel();
   CancelSoftwareScan(true);
   networkDebugService_.Stop();
@@ -587,7 +590,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.7.0";
+    const std::string marker = "CuteYiyiDesktopPet 1.8.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 
@@ -618,9 +621,15 @@ void Application::HandleWebMessage(WebViewWindow& source,
       return;
     }
 
+    if (type.compare(0, 11, "screenshot.") == 0) {
+      HandleScreenshot(source, type, payload);
+      return;
+    }
+
     if (type == "app.ready" || type == "reminder.list") {
       SendState(&source);
       if (type == "app.ready" && source.Kind() == WindowKind::Dashboard) {
+        ReleaseScreenshot();
         askYiyiService_.Cancel();
         dashboardFrontendReady_ = true;
         SendPendingWorkspaceDestination();
@@ -1936,8 +1945,144 @@ void Application::DrainIpv4Change() {
     dashboardWindow_->PostJson(response);
 }
 
+void Application::HandleScreenshot(WebViewWindow& source, const std::string& type,
+                                   const nlohmann::json& payload) {
+  std::string request, id;
+  if (source.Kind() != WindowKind::Dashboard || &source != dashboardWindow_.get() ||
+      !TryReadJsonString(payload, "requestId", &request) || request.empty() || request.size() > 96 ||
+      (type != "screenshot.start" && type != "screenshot.copy" &&
+       type != "screenshot.save" && type != "screenshot.clear")) {
+    SendError(source, "长截图只能由本机工作台发起。");
+    return;
+  }
+  nlohmann::json reply = {{"requestId", request}};
+  try {
+    if (type != "screenshot.start" &&
+        (!TryReadJsonString(payload, "id", &id) || id.empty() || id.size() > 96))
+      throw std::runtime_error("截图标识无效。");
+    if (type == "screenshot.clear") {
+      if (id == screenshotId_) { screenshot_.reset(); screenshotId_.clear(); }
+    } else {
+      if (!IsDashboardOnDesktop() || quitting_ || screenshotTask_.valid())
+        throw std::runtime_error("请在可见的工作台中操作，并等待上次截图任务结束。");
+      if (type == "screenshot.start") {
+        if (petWindow_->IsReminderPresenting())
+          throw std::runtime_error("请先处理桌面提醒，再开始截图。");
+        PrepareScrollCapture();
+        screenshotRequest_ = request;
+        selectingScreenshot_ = true;
+        source.Hide();
+        try {
+          screenshotTask_ = std::async(std::launch::async, [] {
+            ScreenshotReply completed;
+            std::shared_ptr<ScrollCaptureResult> image(new ScrollCaptureResult);
+            if (!RunScrollCapture(image.get(), &completed.error)) return completed;
+            const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (FAILED(initialized)) throw std::runtime_error("无法初始化截图编码器。");
+            try {
+              completed.preview = ScreenshotPreview(*image);
+              completed.image = image;
+            } catch (...) {
+              CoUninitialize();
+              throw;
+            }
+            CoUninitialize();
+            return completed;
+          });
+        } catch (...) {
+          selectingScreenshot_ = false;
+          screenshotRequest_.clear();
+          source.Show();
+          throw std::runtime_error("无法启动长截图，请关闭其他任务后重试。");
+        }
+        return;
+      }
+      if (!screenshot_ || id != screenshotId_) throw std::runtime_error("截图已释放，请重新截取。");
+      if (type == "screenshot.copy") {
+        CopyScreenshot(source.Handle(), *screenshot_);
+      } else {
+        SYSTEMTIME now = {};
+        GetLocalTime(&now);
+        wchar_t suggested[64] = {};
+        StringCchPrintfW(suggested, ARRAYSIZE(suggested), L"长截图-%04u%02u%02u-%02u%02u%02u.png",
+                         now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
+        wchar_t fileName[32768] = {};
+        const int picked = cy_pick_image_destination(source.Handle(), L"png", suggested, fileName, ARRAYSIZE(fileName));
+        if (picked < 0) throw std::runtime_error("无法打开保存窗口。");
+        reply["saved"] = false;
+        if (picked) {
+          const std::wstring path(fileName);
+          if (path.size() <= 4 || _wcsicmp(path.c_str() + path.size() - 4, L".png") != 0)
+            throw std::runtime_error("请使用 .png 扩展名保存长截图。");
+          const std::shared_ptr<ScrollCaptureResult> image = screenshot_;
+          if (!image || screenshotId_ != id) throw std::runtime_error("截图已释放。");
+          screenshotRequest_ = request;
+          screenshotTask_ = std::async(std::launch::async, [image, path] {
+            const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (FAILED(initialized)) throw std::runtime_error("无法初始化截图编码器。");
+            try { SaveScreenshotPng(*image, path); }
+            catch (...) { CoUninitialize(); throw; }
+            CoUninitialize();
+            return ScreenshotReply();
+          });
+          return;
+        }
+      }
+    }
+    source.PostJson(nlohmann::json{{"type", type + ".result"}, {"payload", reply}}.dump());
+  } catch (const std::exception& error) {
+    reply["message"] = error.what();
+    source.PostJson(nlohmann::json{{"type", type + ".error"}, {"payload", reply}}.dump());
+  }
+}
+
+void Application::ReleaseScreenshot() {
+  if (selectingScreenshot_) CancelScrollCapture();
+  // A worker may have finished capturing but still be preparing the preview.
+  // Never deliver its image to a closed or reloaded workbench.
+  screenshotRequest_.clear();
+  screenshot_.reset();
+  screenshotId_.clear();
+}
+
+void Application::DrainScreenshot() {
+  if (!screenshotTask_.valid() ||
+      screenshotTask_.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return;
+  const bool capture = selectingScreenshot_;
+  selectingScreenshot_ = false;
+  std::string request;
+  request.swap(screenshotRequest_);
+  ScreenshotReply completed;
+  try { completed = screenshotTask_.get(); }
+  catch (const std::bad_alloc&) { completed.error = "可用内存不足，请缩小截图区域。"; }
+  catch (const std::exception& error) { completed.error = error.what(); }
+  catch (...) { completed.error = "长截图操作未能完成。"; }
+  if (!dashboardWindow_ || quitting_ || request.empty()) return;
+  if (capture) dashboardWindow_->Show();
+  const std::string type = capture ? "screenshot.start" : "screenshot.save";
+  nlohmann::json reply = {{"requestId", request}};
+  if (!completed.error.empty()) {
+    reply["message"] = completed.error;
+  } else if (!capture) {
+    reply["saved"] = true;
+  } else if (!completed.image) {
+    reply["result"] = nullptr;
+  } else {
+    screenshot_ = std::move(completed.image);
+    screenshotId_ = request;
+    reply["result"] = {{"id", screenshotId_}, {"width", screenshot_->width},
+                       {"height", screenshot_->height}, {"frames", screenshot_->frames},
+                       {"notice", screenshot_->notice}};
+    reply["result"]["preview"] = std::move(completed.preview);
+  }
+  nlohmann::json event = {{"type", type + (completed.error.empty() ? ".result" : ".error")}};
+  event["payload"] = std::move(reply);
+  dashboardWindow_->PostJson(event.dump());
+}
+
 void Application::HandleTimer() {
   try {
+    DrainScreenshot();
     DrainIpv4Change();
     DrainSoftwareScan();
     // TakeDue atomically claims occurrences before any UI or audio side effect.
@@ -1945,6 +2090,7 @@ void Application::HandleTimer() {
         reminders_.TakeDue(UnixTimeMilliseconds());
     const bool dashboardVisible = IsDashboardOnDesktop();
     for (const Reminder& reminder : due) {
+      if (selectingScreenshot_) CancelScrollCapture();
       // Due reminders are an explicit interruption, including the ten-second
       // test inside the workspace. Idle-pet hiding must never suppress them.
       // The native return callback hides the pet again if the workspace is open.
@@ -1982,6 +2128,7 @@ void Application::HandleTrayMessage(LPARAM event) {
 }
 
 void Application::ShowDashboard() {
+  if (selectingScreenshot_) { CancelScrollCapture(); return; }
   EnsureDashboard();
   dashboardWindow_->Show();
   SyncPetVisibility();
@@ -2008,6 +2155,10 @@ void Application::SendPendingWorkspaceDestination() {
 }
 
 void Application::CloseDashboard() {
+  const std::string pending = screenshotRequest_;
+  ReleaseScreenshot();
+  if (dashboardWindow_) dashboardWindow_->PostJson(nlohmann::json{
+      {"type", "screenshot.released"}, {"payload", {{"requestId", pending}}}}.dump());
   askYiyiService_.Cancel();
   CancelSoftwareScan();
   // Network debugging is intentionally scoped to a visible workbench session;
@@ -2040,7 +2191,7 @@ void Application::SyncPetVisibility() {
   if (quitting_ || petWindow_ == nullptr || petWindow_->Handle() == nullptr) {
     return;
   }
-  const bool shouldShow = cloudyi_pet_should_show(
+  const bool shouldShow = !selectingScreenshot_ && cloudyi_pet_should_show(
       IsDashboardOnDesktop(), petManuallyHidden_,
       petWindow_->IsReminderPresenting() && !suppressCurrentPresentation_) != 0;
   const bool visible = IsWindowVisible(petWindow_->Handle()) != FALSE;
@@ -2075,6 +2226,7 @@ void Application::SavePetPosition(HWND window) {
 
 void Application::Quit() {
   quitting_ = true;
+  ReleaseScreenshot();
   askYiyiService_.Cancel();
   CancelSoftwareScan(true);
   networkDebugService_.Stop();

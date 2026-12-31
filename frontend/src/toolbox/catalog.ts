@@ -29,7 +29,7 @@ export interface ToolDefinition {
 export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: 'data', label: '数据处理', shortLabel: '数据处理', description: '格式化、检查、编码并转换代码和结构化数据。', glyph: '01' },
   { id: 'network', label: '网络与协议', shortLabel: '网络协议', description: '分析 URL、协议、载荷和请求数据。', glyph: '◎' },
-  { id: 'system', label: '系统工具', shortLabel: '系统工具', description: '查看设备环境、管理软件和端口、定位与换算坐标。', glyph: '▣' },
+  { id: 'system', label: '系统工具', shortLabel: '系统工具', description: '滚动长截图、查看设备环境、管理软件和端口、定位与换算坐标。', glyph: '▣' },
   { id: 'file-conversion', label: '文件处理', shortLabel: '文件处理', description: '预览、调整并转换本地图片文件。', glyph: '⇄' },
 ];
 
@@ -46,11 +46,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   { id: 'password', name: '密码生成器', shortName: 'Password', description: '使用系统安全随机源按规则生成本地密码。', category: 'data', glyph: '***', runtime: 'c-core' },
   { id: 'url-encode', name: 'URL 编解码', shortName: 'URL', description: '使用 RFC 3986 C 核心处理 URL 或组件。', category: 'network', glyph: '%', runtime: 'c-core' },
   { id: 'packet-inspector', name: '十六进制报文分析器', shortName: 'Packet', description: '粘贴抓包 Hex，查看字节偏移、协议层与自定义字段。', category: 'network', glyph: 'HEX', runtime: 'c-core' },
-  { id: 'network-debugger', name: '网络调试助手', shortName: 'Net Assist', description: 'TCP 客户端与服务端调试，UDP 单播、组播、广播和报文模板。', keywords: ['发包工具', 'Packet Sender', 'HEX', '转义字节', '载入文件', '网络课堂', '发送网卡', '批次发包'], category: 'network', glyph: 'NET', runtime: 'native-system' },
+  { id: 'network-debugger', name: '网络调试助手', shortName: 'Net Assist', description: 'TCP 客户端与服务端调试，UDP 单播、组播、广播和报文模板。', keywords: ['发包工具', 'Packet Sender', '报文库', 'HEX', '转义字节', '载入文件', '网络课堂', '发送网卡', '批次发包'], category: 'network', glyph: 'NET', runtime: 'native-system' },
   { id: 'serial-debugger', name: '串口调试助手', shortName: 'Serial COM', description: '调试 RS-232、RS-422、RS-485 串口，支持分帧与 CRC 校验。', keywords: ['RS232', 'RS422', 'RS485', 'CRC', '半双工', '全双工', 'RTS', 'HEX', '循环发送'], category: 'network', glyph: 'COM', runtime: 'native-system' },
   { id: 'mqtt-debugger', name: 'MQTT 调试助手', shortName: 'MQTT', description: '连接 MQTT Broker，订阅主题、查看消息并发布数据。', category: 'network', glyph: 'MQ', runtime: 'native-system' },
   { id: 'modbus-debugger', name: 'Modbus 调试助手', shortName: 'Modbus RTU TCP', description: '通过 RTU 或 TCP 读取线圈和寄存器，经确认后写入数据。', category: 'network', glyph: 'MB', runtime: 'native-system' },
   { id: 'system-inspector', name: '系统中心', shortName: 'System', description: '查看系统、硬件与网卡信息，配置 IPv4、掩码、网关和 DNS。', keywords: ['Windows', '资源状态', '网络适配器', '网卡', '以太网', '无线网络', 'Wi-Fi', 'WLAN', 'IP 地址', 'IPv4', '子网掩码', '默认网关', 'DNS', 'DHCP', '静态 IP', 'MAC 地址'], category: 'system', glyph: 'PC', runtime: 'native-system' },
+  { id: 'long-screenshot', name: '长截图', shortName: 'Scrolling Screenshot', description: '框选屏幕区域，向下滚动自动拼接，复制或保存 PNG 长图。', keywords: ['滚动截图', '截长图', '截屏', '长截屏', '屏幕截图', '截图工具', 'scroll capture'], category: 'system', glyph: '▤', runtime: 'native-system' },
   { id: 'port-manager', name: '端口管理', shortName: 'Ports', description: '查看 IPv4 TCP/UDP 端口，并经确认结束非关键进程。', category: 'system', glyph: ':80', runtime: 'native-system' },
   { id: 'software-uninstaller', name: '软件卸载', shortName: 'Uninstall', description: '启动注册卸载程序，并审核清理配置、插件、缓存与程序残留。', category: 'system', glyph: 'APP', runtime: 'native-system' },
   { id: 'coordinates', name: '定位与坐标转换', shortName: 'Coordinates', description: '获取当前经纬度，换算大地、地心地固和东北天坐标。', keywords: ['当前位置', '坐标系', 'WGS84', 'WGS 84', 'GPS', 'GNSS', '北斗', 'BLH', 'LLA', 'ECEF', 'ENU', '椭球高', '参考点'], category: 'system', glyph: 'GEO', runtime: 'react' },

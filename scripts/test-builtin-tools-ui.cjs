@@ -11,8 +11,8 @@ const storageKey = 'yiyi.plugins.installed.v2';
 const catalog = fs.readFileSync(path.resolve(__dirname, '../frontend/src/toolbox/catalog.ts'), 'utf8');
 const tools = Array.from(catalog.matchAll(/\{ id: '([^']+)', name: '([^']+)'[^\n]*?category: '([^']+)'/g),
   ([, id, name, category]) => ({ id, name, category }));
-assert.equal(tools.length, 21, 'the desktop contains 21 working built-in tools');
-assert.equal(new Set(tools.map((tool) => tool.id)).size, 21);
+assert.equal(tools.length, 22, 'the desktop contains 22 working built-in tools');
+assert.equal(new Set(tools.map((tool) => tool.id)).size, 22);
 assert.equal(tools.find((tool) => tool.id === 'coordinates')?.category, 'system');
 assert.equal(tools.some((tool) => tool.id === 'packet-sender'), false, 'Packet Sender has no separate card');
 assert.equal(tools.filter((tool) => tool.id === 'network-debugger').length, 1, 'network tools have one shared entry');
@@ -137,6 +137,11 @@ const scenarios = [
           await search.fill(query);
           assert.equal(await cards().count(), 1, `${query}: a single unified network result`);
           assert.equal(await cards().getByRole('heading').innerText(), '网络调试助手');
+        }
+        for (const query of ['长截图', '滚动截图', '截长图', 'scroll capture']) {
+          await search.fill(query);
+          assert.equal(await cards().count(), 1, query + ': unique scrolling screenshot tool');
+          assert.equal(await cards().getByRole('heading').innerText(), '长截图');
         }
         for (const query of ['经纬度', '东北天', 'WGS84', 'ecef', 'ENU']) {
           await search.fill(query);

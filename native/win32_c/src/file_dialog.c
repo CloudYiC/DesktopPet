@@ -73,7 +73,7 @@ int cy_pick_image_destination(void *owner_window, const wchar_t *format,
   dialog.lpstrFile = destination;
   dialog.nMaxFile = (DWORD)capacity;
   dialog.lpstrDefExt = extension;
-  dialog.lpstrTitle = L"保存转换后的图片";
+  dialog.lpstrTitle = L"保存图片";
   dialog.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST |
                  OFN_OVERWRITEPROMPT | OFN_NOREADONLYRETURN;
   if (GetSaveFileNameW(&dialog)) return 1;

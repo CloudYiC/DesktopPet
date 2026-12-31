@@ -14,6 +14,7 @@ import { ImageToolbox } from './ImageToolbox';
 import { SoftwareUninstaller } from './SoftwareUninstaller';
 import { PacketInspector } from './PacketInspector';
 import { NetworkDebugger } from './NetworkDebugger';
+import { LongScreenshot } from './LongScreenshot';
 import { SerialDebugger } from './SerialDebugger';
 import { MqttDebugger } from './MqttDebugger';
 import { ModbusDebugger } from './ModbusDebugger';
@@ -70,7 +71,8 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
 
   if (activeTool) {
     const props = { tool: activeTool, onBack: () => setActiveToolId(null) };
-    // These two inspectors have specialized selection and command workflows.
+    // Screenshots stay local, outside the assistant's context and attachments.
+    if (activeTool.id === 'long-screenshot') return <LongScreenshot {...props} />;
     if (activeTool.id === 'packet-inspector') return <PacketInspector {...props} />;
     if (activeTool.id === 'serial-debugger') return <SerialDebugger {...props} />;
     const renderTool = () => {
