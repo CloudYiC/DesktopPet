@@ -156,7 +156,7 @@ const { chromium } = require('playwright');
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:3002/?mode=dashboard');
     await page.getByRole('button', { name: /^工具首页/ }).click();
     const cards = page.getByRole('article').filter({ has: page.getByRole('button', { name: '打开', exact: true }) });
-    assert.equal(await cards.count(), 22, 'all built-in workspaces appear in the catalog');
+    assert.equal(await cards.count(), 17, 'all built-in workspaces appear in the catalog');
     assert.equal(await page.getByRole('heading', { name: '数字格式化', exact: true }).count(), 0);
     const card = cards.filter({ has: page.getByRole('heading', { name: '数据库工作台', exact: true }) });
     const description = await card.locator('p').innerText();
@@ -421,7 +421,7 @@ const { chromium } = require('playwright');
     await expectLayout(1280, 800);
     assert.deepEqual(runtimeErrors, [], 'No uncaught browser errors');
     assert.deepEqual(nativeDialogs, [], 'No browser-native alert or confirm dialogs');
-    console.log('PASS: 22-tool catalog, selected SQL references, synthetic database bridge, schema, DDL, results, layouts, shortcuts and write confirmations.');
+    console.log('PASS: 17-tool catalog, selected SQL references, synthetic database bridge, schema, DDL, results, layouts, shortcuts and write confirmations.');
     console.log(`Screenshots: ${output}`);
   } finally {
     await context.close();

@@ -3,7 +3,7 @@ import { executeTool } from '../bridge/hostBridge';
 import type { ToolExecuteRequest } from '../types';
 import type { ToolDefinition } from './catalog';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
-import { ToolAsk } from '../assistant/ToolAsk';
+import { ToolAskButton, ToolAskPanel } from '../assistant/ToolAsk';
 import { CODEC_INPUT_LIMIT, codecModes, codecSample, formatHexOutput, textMetrics } from './utilityCodecModel';
 import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
 import styles from './UtilityCodecWorkspace.module.scss';
@@ -11,7 +11,11 @@ import styles from './UtilityCodecWorkspace.module.scss';
 interface OutputSnapshot { key: string; output: string; elapsed: number; inputBytes: number }
 
 /** A fixed-height text workbench. Conversion stays in the existing native C bridge. */
-export function UtilityCodecWorkspace({ tool, onBack }: { tool: ToolDefinition; onBack(): void }) {
+export function UtilityCodecWorkspace({ tool, onBack, active = true }: {
+  tool: Pick<ToolDefinition, 'id' | 'name'>;
+  onBack?: () => void;
+  active?: boolean;
+}) {
   const modes = codecModes(tool.id);
   const [operation, setOperation] = useState(modes[0].id);
   const [input, setInput] = useState(() => codecSample(tool.id, modes[0].id));
@@ -130,16 +134,15 @@ export function UtilityCodecWorkspace({ tool, onBack }: { tool: ToolDefinition; 
     if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!event.repeat) void run(); }
   }}>
-    <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
-      <ToolAsk sources={isHash ? [
-        { label: '引用算法', getText: () => algorithm },
-        { label: '引用摘要', disabled: resultUnavailable, getText: () => current ? `${algorithm}: ${current.output}` : '' },
-      ] : [
-        { label: '引用输入选区', disabled: !input, getText: selectedInput },
-        { label: '引用输入', disabled: !input, getText: () => input },
-        { label: '引用结果', disabled: resultUnavailable, getText: () => current?.output ?? '' },
-      ]} />
-    </ToolWorkspaceHeader>
+    {onBack && <ToolWorkspaceHeader title={tool.name} onBack={onBack}><ToolAskButton /></ToolWorkspaceHeader>}
+    {active && <ToolAskPanel sources={isHash ? [
+      { label: '引用算法', getText: () => algorithm },
+      { label: '引用摘要', disabled: resultUnavailable, getText: () => current ? `${algorithm}: ${current.output}` : '' },
+    ] : [
+      { label: '引用输入选区', disabled: !input, getText: selectedInput },
+      { label: '引用输入', disabled: !input, getText: () => input },
+      { label: '引用结果', disabled: resultUnavailable, getText: () => current?.output ?? '' },
+    ]} />}
     <div className={styles.toolbar}>
       <div className={styles.modes} role="tablist" aria-label="处理模式">{modes.map((mode) => <button key={mode.id} type="button" role="tab" aria-selected={operation === mode.id} onClick={() => chooseMode(mode.id)}>{mode.label}</button>)}</div>
       <div className={styles.options}>
@@ -166,6 +169,7 @@ export function UtilityCodecWorkspace({ tool, onBack }: { tool: ToolDefinition; 
             <div className={styles.digestFacts}><span>UTF-8 输入<strong>{current ? `${current.inputBytes.toLocaleString()} B` : '—'}</strong></span><span>十六进制长度<strong>{current ? `${current.output.length} 位` : '—'}</strong></span></div>
             <label className={styles.compareHash}>核对摘要<input aria-label="期望哈希值" value={expectedHash} onChange={(event) => setExpectedHash(event.target.value)} placeholder="粘贴期望哈希值（可选）" spellCheck={false} /></label>
             {hashMatch !== null && <p className={hashMatch ? styles.match : styles.mismatch} role="status">{hashMatch ? '✓ 摘要一致' : '× 摘要不一致'}</p>}
+            <p className={styles.note}>把对方用同一算法算出的摘要粘到上方，就能核对文本有没有变化。空格和换行也会影响结果。</p>
             {operation === 'md5' && <p className={styles.note}>MD5 仅用于兼容校验，不用于密码存储或安全认证。</p>}
           </div>
           : <textarea ref={resultArea} readOnly aria-label="输出文本" data-testid="codec-output" value={current?.output ?? ''} placeholder={current ? '' : busy ? '正在处理…' : snapshot ? '输入或选项已修改，请重新处理。' : '执行后在这里查看结果'} wrap={wrap ? 'soft' : 'off'} spellCheck={false} />}

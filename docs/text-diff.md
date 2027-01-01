@@ -1,6 +1,6 @@
-# 文本比较（0.12.7）
+# 文本比较
 
-桌面端的文本比较使用独立的 React 工作区（`TextDiffWorkspace.tsx`），保留统一的紧凑顶部，不影响其它工具或依依页面。
+在「数据处理 → [文本处理](utility-workspaces.md)」选择「文本比较」，或在工具目录搜索「文本比较」打开。切换到 JSON 格式化或 Base64 再返回，左右文本、比较选项和结果都会保留。离开文本处理前请先复制需要保留的内容。
 
 ## 使用
 
@@ -21,7 +21,7 @@
 
 - `node scripts/test-text-diff-model.cjs`：行对齐、行内高亮、空白/换行、Unicode、随机重建和大文本预算。
 - `node scripts/test-text-diff-ui.cjs`：隔离浏览器中的高亮、跳转、筛选、复制、固定滚动和自适应布局。
-- `node scripts/test-tool-layout-ui.cjs`：20 个工具与依依页面的紧凑布局回归。
+- `node scripts/test-tool-layout-ui.cjs`：所有桌面工具与依依页面的紧凑布局回归。
 
 UI 测试可通过 `PACKET_TEST_URL` 和 `PACKET_TEST_BROWSER` 指定本地预览及浏览器；截图输出到忽略目录 `artifacts/text-diff/`。测试剪贴板使用内存替身，不覆盖系统剪贴板。
 

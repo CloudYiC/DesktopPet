@@ -29,7 +29,7 @@ const { chromium } = require('playwright');
     fs.mkdirSync(output, { recursive: true });
     const cards = await page.getByRole('article').filter({ has: page.getByRole('button', { name: '打开', exact: true }) }).evaluateAll((elements) =>
       elements.map((element) => ({ name: element.querySelector('h3').textContent, description: element.querySelector('p').textContent })));
-    assert.equal(cards.length, 22);
+    assert.equal(cards.length, 17);
     assert.equal(cards.filter((card) => card.name === '网络调试助手').length, 1);
     assert.equal(cards.some((card) => card.name === '发包工具'), false);
     assert.equal(Math.round((await sidebar().boundingBox()).width), 192);
@@ -53,7 +53,7 @@ const { chromium } = require('playwright');
       assert.equal((await page.getByRole('main').last().innerText()).includes(description), false, `${name} description remains catalog-only`);
       const toolOverflow = await page.getByRole('main').last().evaluate((area) => ({ width: area.clientWidth, scrollWidth: area.scrollWidth }));
       assert.ok(toolOverflow.scrollWidth <= toolOverflow.width + 1, `${name} has no page-wide horizontal overflow at the default window`);
-      if (['JSON 格式化', '网络调试助手', 'MQTT 调试助手', 'Modbus 调试助手', '十六进制报文分析器'].includes(name)) {
+      if (['文本处理', '网络调试助手', 'MQTT 调试助手', 'Modbus 调试助手', '十六进制报文分析器'].includes(name)) {
         await page.screenshot({ path: path.join(output, `${name}-1280.png`), fullPage: true });
       }
       await header().getByRole('button', { name: '← 返回工具列表', exact: true }).click();
@@ -61,7 +61,7 @@ const { chromium } = require('playwright');
     }
     for (const width of [1024, 920, 760]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const name of ['JSON 格式化', '网络调试助手', 'MQTT 调试助手', 'Modbus 调试助手', '十六进制报文分析器']) {
+      for (const name of ['文本处理', '网络调试助手', 'MQTT 调试助手', 'Modbus 调试助手', '十六进制报文分析器']) {
         await openTool(name);
         const frame = await header().boundingBox();
         assert.ok(frame.x + frame.width <= width, `${name} header fits ${width}px`);

@@ -33,17 +33,26 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: 'file-conversion', label: '文件处理', shortLabel: '文件处理', description: '预览、调整并转换本地图片文件。', glyph: '⇄' },
 ];
 
+// Keep the original IDs for request routing, pane preferences and chat histories.
+export const TEXT_MODES = [
+  { id: 'json-format', name: 'JSON 格式化', keywords: ['JSON 转换', '压缩', '校验 JSON'] },
+  { id: 'diff', name: '文本比较', keywords: ['Diff', '差异', '对比', '文本对比'] },
+  { id: 'base64', name: 'Base64', keywords: ['Base64 编解码', 'Base64 编码', 'Base64 解码'] },
+] as const;
+export type TextMode = typeof TEXT_MODES[number];
+
+export function textModeForQuery(query: string): TextMode {
+  const term = query.trim().toLowerCase();
+  return TEXT_MODES.find(mode => [mode.name, mode.id, ...mode.keywords]
+    .some(word => word.toLowerCase().includes(term))) ?? TEXT_MODES[0];
+}
+
 /** Tools shown in the workbench are all backed by a working local runtime. */
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
-  { id: 'json-format', name: 'JSON 格式化', shortName: 'JSON', description: '格式化、压缩并校验 JSON 文本。', category: 'data', glyph: '{ }', runtime: 'react' },
-  { id: 'regex', name: '正则表达式', shortName: 'Regex', description: '测试表达式并查看所有匹配结果。', category: 'data', glyph: '.*', runtime: 'react' },
-  { id: 'diff', name: '文本比较', shortName: 'Diff', description: '左右对照文本差异，高亮行内改动并快速跳转。', category: 'data', glyph: '±', runtime: 'react' },
-  { id: 'base64', name: 'Base64', shortName: 'Base64', description: '使用迁移后的 C 核心编码和解码 UTF-8 文本。', category: 'data', glyph: 'B64', runtime: 'c-core' },
+  { id: 'text-tools', name: '文本处理', shortName: 'Text', description: 'JSON 格式化、文本比较与 Base64 编解码。', keywords: TEXT_MODES.flatMap(mode => [mode.id, ...mode.keywords]), category: 'data', glyph: '{ }', runtime: 'react' },
   { id: 'hex', name: 'Hex 编解码', shortName: 'Hex', description: '在 UTF-8 文本与十六进制字节之间转换。', category: 'data', glyph: '0x', runtime: 'c-core' },
-  { id: 'hash', name: '哈希计算', shortName: 'Hash', description: '使用 C 实现计算 MD5 或 SHA-256。', category: 'data', glyph: '#', runtime: 'c-core' },
+  { id: 'hash', name: '哈希计算', shortName: 'Hash', description: '计算文本的 SHA-256 或 MD5，核对内容是否变动。', keywords: ['摘要', '校验', 'SHA256'], category: 'data', glyph: '#', runtime: 'c-core' },
   { id: 'timestamp', name: '时间戳', shortName: 'Time', description: '将 Unix 秒或毫秒时间戳转换为 UTC 时间。', category: 'data', glyph: '◷', runtime: 'c-core' },
-  { id: 'uuid', name: 'UUID 生成器', shortName: 'UUID', description: '使用系统安全随机源生成 UUID v4 或 v7。', category: 'data', glyph: 'ID', runtime: 'c-core' },
-  { id: 'password', name: '密码生成器', shortName: 'Password', description: '使用系统安全随机源按规则生成本地密码。', category: 'data', glyph: '***', runtime: 'c-core' },
   { id: 'url-encode', name: 'URL 编解码', shortName: 'URL', description: '使用 RFC 3986 C 核心处理 URL 或组件。', category: 'network', glyph: '%', runtime: 'c-core' },
   { id: 'packet-inspector', name: '十六进制报文分析器', shortName: 'Packet', description: '粘贴抓包 Hex，查看字节偏移、协议层与自定义字段。', category: 'network', glyph: 'HEX', runtime: 'c-core' },
   { id: 'network-debugger', name: '网络调试助手', shortName: 'Net Assist', description: 'TCP 客户端与服务端调试，UDP 单播、组播、广播和报文模板。', keywords: ['发包工具', 'Packet Sender', '报文库', 'HEX', '转义字节', '载入文件', '网络课堂', '发送网卡', '批次发包'], category: 'network', glyph: 'NET', runtime: 'native-system' },
@@ -63,6 +72,7 @@ export const READY_TOOL_COUNT = TOOL_DEFINITIONS.length;
 
 /** Keep old tool references usable without advertising a second workspace. */
 export function resolveToolId(toolId: string | null | undefined): string | null {
+  if (TEXT_MODES.some(mode => mode.id === toolId)) return 'text-tools';
   const canonical = toolId === 'packet-sender' ? 'network-debugger' : toolId;
   return TOOL_DEFINITIONS.some((tool) => tool.id === canonical) ? canonical! : null;
 }

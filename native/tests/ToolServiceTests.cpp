@@ -1,7 +1,5 @@
 #include "Milo/ToolService.h"
 
-#include <cctype>
-#include <cstdlib>
 #include <iostream>
 
 #include <nlohmann/json.hpp>
@@ -22,51 +20,15 @@ bool ExpectOutput(const std::string& tool, const std::string& operation,
   return true;
 }
 
-bool ExpectUuid(const std::string& operation, char version) {
+bool ExpectRemoved(const std::string& tool, const std::string& operation,
+                   const std::string& input) {
   const milo::ToolExecutionResult result =
-      milo::ExecuteTool("uuid", operation, "1");
-  const bool shape = result.succeeded && result.output.size() == 36U &&
-                     result.output[8] == '-' && result.output[13] == '-' &&
-                     result.output[18] == '-' && result.output[23] == '-' &&
-                     result.output[14] == version &&
-                     (result.output[19] == '8' || result.output[19] == '9' ||
-                      result.output[19] == 'a' || result.output[19] == 'b');
-  if (!shape) {
-    std::cerr << "uuid/" << operation << " returned an invalid value: "
-              << result.output << " error=" << result.error << "\n";
-  }
-  return shape;
-}
-
-bool ExpectPassword(const std::string& operation, const std::string& length,
-                    bool requireAllGroups) {
-  const milo::ToolExecutionResult result =
-      milo::ExecuteTool("password", operation, length);
-  if (!result.succeeded || result.output.size() !=
-                               static_cast<std::size_t>(std::atoi(length.c_str()))) {
-    std::cerr << "password/" << operation << " failed: " << result.error
-              << " output=" << result.output << "\n";
+      milo::ExecuteTool(tool, operation, input);
+  if (result.succeeded || result.error.empty() || !result.output.empty()) {
+    std::cerr << "Removed tool was unexpectedly accepted: " << tool << '/' << operation << "\n";
     return false;
   }
-  bool lower = false;
-  bool upper = false;
-  bool digit = false;
-  bool symbol = false;
-  for (std::size_t index = 0; index < result.output.size(); ++index) {
-    const unsigned char ch = static_cast<unsigned char>(result.output[index]);
-    lower = lower || std::islower(ch) != 0;
-    upper = upper || std::isupper(ch) != 0;
-    digit = digit || std::isdigit(ch) != 0;
-    symbol = symbol || std::isalnum(ch) == 0;
-  }
-  const bool valid = operation == "pin" ? digit && !lower && !upper && !symbol
-                                         : !requireAllGroups ||
-                                               (lower && upper && digit && symbol);
-  if (!valid) {
-    std::cerr << "password/" << operation
-              << " did not honor the selected character groups.\n";
-  }
-  return valid;
+  return true;
 }
 
 bool ExpectPacketInspection() {
@@ -239,19 +201,15 @@ int main() {
                          "1970-01-01T00:00:00.000Z");
   passed &= ExpectOutput("timestamp", "milliseconds", "1704067200123",
                          "2024-01-01T00:00:00.123Z");
-  passed &= ExpectUuid("v4", '4');
-  passed &= ExpectUuid("v7", '7');
-  passed &= ExpectPassword("strong", "24", true);
-  passed &= ExpectPassword("pin", "6", false);
   passed &= ExpectPacketInspection();
 
   // Old bookmarks or callers must not execute a removed tool.
-  const milo::ToolExecutionResult removed =
-      milo::ExecuteTool("numfmt", "group", "1234");
-  if (removed.succeeded || removed.error.empty()) {
-    std::cerr << "Removed number formatter was unexpectedly accepted.\n";
-    passed = false;
-  }
+  passed &= ExpectRemoved("numfmt", "group", "1234");
+  passed &= ExpectRemoved("uuid", "v4", "1");
+  passed &= ExpectRemoved("uuid", "v7", "1");
+  passed &= ExpectRemoved("password", "strong", "24");
+  passed &= ExpectRemoved("password", "letters-digits", "12");
+  passed &= ExpectRemoved("password", "pin", "6");
 
   const milo::ToolExecutionResult invalid =
       milo::ExecuteTool("hex", "decode", "xyz");

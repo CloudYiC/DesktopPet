@@ -2,16 +2,10 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <chrono>
 #include <cctype>
 #include <cstddef>
 #include <cstdlib>
-#include <limits>
-#include <sstream>
 #include <vector>
-
-#include <windows.h>
-#include <bcrypt.h>
 
 #include <nlohmann/json.hpp>
 
@@ -69,16 +63,6 @@ bool ParseInteger(const std::string& input, long long* value) {
   if (*end) return false;
   *value = parsed;
   return true;
-}
-
-bool FillSecureRandom(std::vector<unsigned char>* bytes) {
-  if (!bytes || bytes->empty()) return bytes != nullptr;
-  if (bytes->size() > static_cast<std::size_t>((std::numeric_limits<ULONG>::max)())) {
-    return false;
-  }
-  return BCryptGenRandom(nullptr, bytes->data(),
-                         static_cast<ULONG>(bytes->size()),
-                         BCRYPT_USE_SYSTEM_PREFERRED_RNG) >= 0;
 }
 
 ToolExecutionResult EncodeBase64(const std::string& input, bool urlSafe,
@@ -187,67 +171,6 @@ ToolExecutionResult ConvertTimestamp(const std::string& input,
              : Success(output, static_cast<std::size_t>(written));
 }
 
-ToolExecutionResult GenerateUuid(const std::string& input,
-                                 const std::string& operation) {
-  long long count = 0;
-  if (!ParseInteger(input, &count) || count < 1 || count > 50) {
-    return Failure("UUID 数量需要是 1 到 50 之间的整数。");
-  }
-  std::ostringstream output;
-  for (long long index = 0; index < count; ++index) {
-    std::vector<unsigned char> random(operation == "v7" ? 10U : 16U);
-    if (!FillSecureRandom(&random)) {
-      return Failure("Windows 安全随机数生成失败。");
-    }
-    char uuid[37] = {};
-    int written = -1;
-    if (operation == "v7") {
-      const long long unixMilliseconds =
-          std::chrono::duration_cast<std::chrono::milliseconds>(
-              std::chrono::system_clock::now().time_since_epoch())
-              .count();
-      written = cy_uuid_v7(static_cast<uint64_t>(unixMilliseconds),
-                           random.data(), uuid, sizeof(uuid));
-    } else {
-      written = cy_uuid_v4(random.data(), uuid, sizeof(uuid));
-    }
-    if (written < 0) return Failure("UUID 生成失败。");
-    if (index) output << '\n';
-    output.write(uuid, written);
-  }
-  const std::string text = output.str();
-  return Success(text.data(), text.size());
-}
-
-ToolExecutionResult GeneratePassword(const std::string& input,
-                                     const std::string& operation) {
-  long long length = 0;
-  if (!ParseInteger(input, &length) || length < 4 || length > 128) {
-    return Failure("密码长度需要是 4 到 128 之间的整数。");
-  }
-  const int useLower = operation == "pin" ? 0 : 1;
-  const int useUpper = operation == "pin" ? 0 : 1;
-  const int useDigits = 1;
-  const int useSymbols = operation == "strong" ? 1 : 0;
-  std::vector<char> output(static_cast<std::size_t>(length) + 1U);
-
-  for (int attempt = 0; attempt < 4; ++attempt) {
-    std::vector<unsigned char> random(
-        static_cast<std::size_t>(length) * 16U + 64U);
-    if (!FillSecureRandom(&random)) {
-      return Failure("Windows 安全随机数生成失败。");
-    }
-    const int written = cy_password_generate(
-        random.data(), random.size(), static_cast<int>(length), useLower,
-        useUpper, useDigits, useSymbols, output.data(), output.size());
-    if (written >= 0) {
-      return Success(output.data(), static_cast<std::size_t>(written));
-    }
-    if (written != -2) break;
-  }
-  return Failure("密码生成失败，请重试。");
-}
-
 ToolExecutionResult InspectPacket(const std::string& input,
                                   const std::string& operation) {
   cy_packet_mode mode = CY_PACKET_MODE_AUTO;
@@ -354,15 +277,6 @@ ToolExecutionResult ExecuteTool(const std::string& toolId,
   } else if (toolId == "timestamp") {
     if (operation == "seconds" || operation == "milliseconds") {
       return ConvertTimestamp(input, operation);
-    }
-  } else if (toolId == "uuid") {
-    if (operation == "v4" || operation == "v7") {
-      return GenerateUuid(input, operation);
-    }
-  } else if (toolId == "password") {
-    if (operation == "strong" || operation == "letters-digits" ||
-        operation == "pin") {
-      return GeneratePassword(input, operation);
     }
   } else if (toolId == "packet-inspector") {
     if (operation == "auto" || operation == "ethernet" ||

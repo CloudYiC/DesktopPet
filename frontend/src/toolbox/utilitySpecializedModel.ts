@@ -1,13 +1,3 @@
-/** Range checks happen before the native bridge, without rounding user input. */
-export function boundedInteger(input: string, minimum: number, maximum: number, label: string): number {
-  if (!/^-?\d+$/.test(input.trim())) throw new Error(`${label}必须是完整的十进制整数。`);
-  const value = Number(input.trim());
-  if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
-    throw new Error(`${label}需要在 ${minimum} 到 ${maximum} 之间。`);
-  }
-  return value;
-}
-
 /** Matches the existing C timestamp core's supported years, 0000 through 9999. */
 export function timestampMilliseconds(input: string, unit: string): number {
   if (unit !== 'seconds' && unit !== 'milliseconds') throw new Error('请选择秒或毫秒。');

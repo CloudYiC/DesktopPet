@@ -11,8 +11,9 @@ const storageKey = 'yiyi.plugins.installed.v2';
 const catalog = fs.readFileSync(path.resolve(__dirname, '../frontend/src/toolbox/catalog.ts'), 'utf8');
 const tools = Array.from(catalog.matchAll(/\{ id: '([^']+)', name: '([^']+)'[^\n]*?category: '([^']+)'/g),
   ([, id, name, category]) => ({ id, name, category }));
-assert.equal(tools.length, 22, 'the desktop contains 22 working built-in tools');
-assert.equal(new Set(tools.map((tool) => tool.id)).size, 22);
+assert.equal(tools.length, 17, 'the desktop contains 17 built-in tool cards');
+assert.equal(new Set(tools.map((tool) => tool.id)).size, 17);
+assert.equal(tools.filter(tool => tool.category === 'data').length, 5);
 assert.equal(tools.find((tool) => tool.id === 'coordinates')?.category, 'system');
 assert.equal(tools.some((tool) => tool.id === 'packet-sender'), false, 'Packet Sender has no separate card');
 assert.equal(tools.filter((tool) => tool.id === 'network-debugger').length, 1, 'network tools have one shared entry');
@@ -23,6 +24,8 @@ assert.equal(catalogModule.exports.resolveToolId('packet-sender'), 'network-debu
 assert.equal(catalogModule.exports.resolveToolId('network-debugger'), 'network-debugger');
 assert.equal(catalogModule.exports.resolveToolId('removed-unknown-tool'), null, 'unknown IDs cannot open a tool');
 assert.equal(catalogModule.exports.resolveToolId(null), null);
+for (const id of ['regex', 'password', 'uuid']) assert.equal(catalogModule.exports.resolveToolId(id), null);
+for (const id of ['json-format', 'base64', 'diff']) assert.equal(catalogModule.exports.resolveToolId(id), 'text-tools');
 
 // This is a source-contract check, not a native installation or database test.
 // The UI scenarios below separately exercise restoration from an older host.
@@ -132,7 +135,18 @@ const scenarios = [
         await verifyCatalog();
         const search = main().getByPlaceholder('搜索工具…', { exact: true });
         await page.keyboard.press('Control+k'); assert.equal(await search.evaluate((element) => document.activeElement === element), true);
-        await search.fill('JSON'); assert.equal(await cards().count(), 1);
+        for (const query of ['正则表达式', 'Regex', '密码生成器', 'UUID']) {
+          await search.fill(query);
+          assert.equal(await cards().count(), 0, query + ' no longer available');
+        }
+        for (const [query, mode] of [['JSON', 'JSON 格式化'], ['diff', '文本比较'], ['文本比较', '文本比较'], ['base64', 'Base64']]) {
+          await search.fill(query);
+          assert.equal(await cards().count(), 1);
+          assert.equal(await cards().getByRole('heading').innerText(), '文本处理');
+          await cards().getByRole('button', { name: '打开' }).click();
+          await page.getByRole('tab', {name: mode, exact: true, selected: true}).waitFor();
+          await header().getByRole('button', {name: '← 返回工具列表'}).click();
+        }
         for (const query of ['发包', 'Packet Sender', '报文库', '组播']) {
           await search.fill(query);
           assert.equal(await cards().count(), 1, `${query}: a single unified network result`);

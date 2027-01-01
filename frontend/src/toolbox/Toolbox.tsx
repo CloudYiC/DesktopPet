@@ -4,6 +4,7 @@ import {
   TOOL_CATEGORIES,
   TOOL_DEFINITIONS,
   resolveToolId,
+  textModeForQuery,
   type ToolCategoryId,
   toolsForCategory,
 } from './catalog';
@@ -18,10 +19,9 @@ import { LongScreenshot } from './LongScreenshot';
 import { SerialDebugger } from './SerialDebugger';
 import { MqttDebugger } from './MqttDebugger';
 import { ModbusDebugger } from './ModbusDebugger';
-import { TextDiffWorkspace } from './TextDiffWorkspace';
+import { TextWorkspace } from './TextWorkspace';
 import { UtilityCodecWorkspace } from './UtilityCodecWorkspace';
 import { UtilitySpecializedWorkspace } from './UtilitySpecializedWorkspace';
-import { RegexWorkspace } from './RegexWorkspace';
 import { SystemCenterWorkspace } from './SystemCenterWorkspace';
 import { PortManagerWorkspace } from './PortManagerWorkspace';
 import { CoordinatesWorkspace } from './CoordinatesWorkspace';
@@ -75,6 +75,7 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
     if (activeTool.id === 'long-screenshot') return <LongScreenshot {...props} />;
     if (activeTool.id === 'packet-inspector') return <PacketInspector {...props} />;
     if (activeTool.id === 'serial-debugger') return <SerialDebugger {...props} />;
+    if (activeTool.id === 'text-tools') return <TextWorkspace {...props} initialMode={textModeForQuery(query)} />;
     const renderTool = () => {
       switch (activeTool.id) {
         case 'system-inspector': return <SystemCenterWorkspace {...props} />;
@@ -86,9 +87,7 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
         case 'network-debugger': return <NetworkDebugger {...props} />;
         case 'mqtt-debugger': return <MqttDebugger {...props} />;
         case 'modbus-debugger': return <ModbusDebugger {...props} />;
-        case 'diff': return <TextDiffWorkspace onBack={props.onBack} />;
-        case 'regex': return <RegexWorkspace onBack={props.onBack} />;
-        case 'timestamp': case 'uuid': case 'password': return <UtilitySpecializedWorkspace {...props} />;
+        case 'timestamp': return <UtilitySpecializedWorkspace {...props} />;
         default: return <UtilityCodecWorkspace {...props} />;
       }
     };

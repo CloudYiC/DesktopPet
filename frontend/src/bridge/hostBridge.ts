@@ -851,64 +851,7 @@ async function executeMockTool(request: ToolExecuteRequest) {
     }
     return date.toISOString();
   }
-  if (request.toolId === 'uuid') {
-    const count = Number(request.input.trim());
-    if (!Number.isInteger(count) || count < 1 || count > 50) {
-      throw new Error('UUID 数量需要是 1 到 50 之间的整数。');
-    }
-    return Array.from({ length: count }, () => createPreviewUuid(request.operation === 'v7'))
-      .join('\n');
-  }
-  if (request.toolId === 'password') {
-    const length = Number(request.input.trim());
-    if (!Number.isInteger(length) || length < 4 || length > 128) {
-      throw new Error('密码长度需要是 4 到 128 之间的整数。');
-    }
-    return createPreviewPassword(length, request.operation);
-  }
   throw new Error('浏览器预览暂不支持这个操作，请在桌面版中使用。');
-}
-
-function randomPreviewIndex(length: number) {
-  const value = window.crypto.getRandomValues(new Uint32Array(1))[0];
-  return value % length;
-}
-
-function formatPreviewUuid(bytes: Uint8Array) {
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-function createPreviewUuid(version7: boolean) {
-  const bytes = window.crypto.getRandomValues(new Uint8Array(16));
-  if (version7) {
-    let timestamp = Date.now();
-    for (let index = 5; index >= 0; index -= 1) {
-      bytes[index] = timestamp & 0xff;
-      timestamp = Math.floor(timestamp / 256);
-    }
-    bytes[6] = (bytes[6] & 0x0f) | 0x70;
-  } else {
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  }
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  return formatPreviewUuid(bytes);
-}
-
-function createPreviewPassword(length: number, operation: string) {
-  const groups = operation === 'pin'
-    ? ['0123456789']
-    : operation === 'strong'
-      ? ['abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0123456789', '!@#$%^&*()-_=+[]{};:,.?/']
-      : ['abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0123456789'];
-  const all = groups.join('');
-  const characters = groups.map((group) => group[randomPreviewIndex(group.length)]);
-  while (characters.length < length) characters.push(all[randomPreviewIndex(all.length)]);
-  for (let index = characters.length - 1; index > 0; index -= 1) {
-    const swapIndex = randomPreviewIndex(index + 1);
-    [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
-  }
-  return characters.join('');
 }
 
 /**

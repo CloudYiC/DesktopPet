@@ -89,9 +89,7 @@ export interface ToolExecuteRequest {
     | 'hash'
     | 'url-encode'
     | 'packet-inspector'
-    | 'timestamp'
-    | 'uuid'
-    | 'password';
+    | 'timestamp';
   operation: string;
   input: string;
   urlSafe?: boolean;

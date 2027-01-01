@@ -590,7 +590,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.8.0";
+    const std::string marker = "CuteYiyiDesktopPet 1.9.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 

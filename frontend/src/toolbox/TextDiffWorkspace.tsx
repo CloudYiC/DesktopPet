@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
-import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
-import { ToolAsk } from '../assistant/ToolAsk';
+import { ToolAskPanel } from '../assistant/ToolAsk';
 import { compareTexts, type DiffLine, type DiffResult } from './textDiffModel';
 import styles from './TextDiffWorkspace.module.scss';
 
@@ -15,7 +14,7 @@ function lineCount(text: string) {
 }
 
 /** A read-only, aligned comparison. Editing never silently changes the other side. */
-export function TextDiffWorkspace({ onBack }: { onBack(): void }) {
+export function TextDiffWorkspace({ active }: { active: boolean }) {
   const [left, setLeft] = useState(SAMPLE_LEFT);
   const [right, setRight] = useState(SAMPLE_RIGHT);
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
@@ -90,14 +89,12 @@ export function TextDiffWorkspace({ onBack }: { onBack(): void }) {
       if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); compare(); }
     }}>
-      <ToolWorkspaceHeader title="文本比较" onBack={onBack}>
-        <ToolAsk sources={[
-          { label: '引用当前差异', disabled: dirty || !selectedGroup || !!error, getText: () => selectedGroup
-            ? diffText(selectedGroup.startRow, selectedGroup.endRow + 1) : '' },
-          { label: '引用原始文本', disabled: !left, getText: () => left },
-          { label: '引用修改后文本', disabled: !right, getText: () => right },
-        ]} />
-      </ToolWorkspaceHeader>
+      {active && <ToolAskPanel sources={[
+        { label: '引用当前差异', disabled: dirty || !selectedGroup || !!error, getText: () => selectedGroup
+          ? diffText(selectedGroup.startRow, selectedGroup.endRow + 1) : '' },
+        { label: '引用原始文本', disabled: !left, getText: () => left },
+        { label: '引用修改后文本', disabled: !right, getText: () => right },
+      ]} />}
 
       <section className={styles.inputPanel} aria-label="比较文本输入">
         <div className={styles.inputToolbar}>

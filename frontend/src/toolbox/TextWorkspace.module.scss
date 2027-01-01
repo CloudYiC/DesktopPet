@@ -1,0 +1,51 @@
+@use '../../../shared/tool-workspace/toolPalette' as palette;
+
+.workspace {
+  @include palette.workspace;
+  container: text-workspace / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: calc(100dvh - 28px);
+  min-width: 0;
+  min-height: 470px;
+  > header { flex: none; flex-wrap: wrap; }
+}
+
+.tabs {
+  display: flex;
+  margin-left: 12px;
+  padding: 3px;
+  gap: 3px;
+  background: palette.$paper;
+  border: 1px solid palette.$line;
+  border-radius: 10px;
+
+  button {
+    flex: 1 0 auto;
+    padding: 6px 15px;
+    border: 0;
+    border-radius: 7px;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.45;
+    font-family: inherit;
+    color: palette.$muted;
+    background: transparent;
+    cursor: pointer;
+    &:hover { background: palette.$surface; color: palette.$ink; }
+    &[aria-selected='true'] { color: white; background: palette.$primary; }
+    &:focus-visible { outline: 2px solid palette.$blue; outline-offset: 1px; }
+  }
+}
+
+.panel {
+  min-height: 0;
+  flex: 1;
+  > section { height: 100%; min-height: 0; }
+}
+
+@container text-workspace (max-width: 730px) {
+  .tabs { order: 1; width: 100%; margin: 0; }
+  .tabs button { padding: 5px 8px; }
+}

@@ -44,7 +44,7 @@ const { UDP_HEX } = require('./packet-fixture.cjs');
       // The injected desktop startup state initially selects the network category.
       await ui('heading', 'MQTT 调试助手').waitFor();
       await page.getByRole('button', { name: /^工具首页/ }).click();
-      await ui('heading', 'UUID 生成器').waitFor();
+      await ui('heading', 'Hex 编解码').waitFor();
     };
     const open = async name => {
       const card = page.getByRole('article').filter({ has: ui('heading', name) });
@@ -74,10 +74,10 @@ const { UDP_HEX } = require('./packet-fixture.cjs');
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:18779/?mode=dashboard');
     await home();
     const catalog = await page.getByRole('article').locator('h3').allTextContents();
-    assert.equal(catalog.length, 22);
+    assert.equal(catalog.length, 17);
     assert.ok(catalog.includes('长截图'));
     const names = catalog.filter(name => name !== '长截图'); // the capture surface has no AI context
-    assert.equal(names.length, 21);
+    assert.equal(names.length, 16);
     const innerChecks = [];
     for (const name of names) {
       await open(name);
@@ -146,25 +146,25 @@ const { UDP_HEX } = require('./packet-fixture.cjs');
       await click('← 返回工具列表');
     }
     assert.ok(innerChecks.includes('定位与坐标转换'), 'coordinate input and output panes are resizable');
-    assert.equal(innerChecks.length, 15, 'all two-column workspaces except the unopened database: ' + innerChecks);
+    assert.equal(innerChecks.length, 12, 'all two-column workspaces except the unopened database: ' + innerChecks);
 
-    await open('UUID 生成器');
+    await open('Hex 编解码');
     const initial = await width();
     const note = '本机模拟草稿，仅用于检查分栏';
     await draft.fill(note);
     const saved = await dragLeft(100);
-    near(saved, initial + 100, 'UUID pointer tracks the entire drag');
-    await shot('uuid-drag');
+    near(saved, initial + 100, 'Hex pointer tracks the entire drag');
+    await shot('hex-drag');
     await click('收起问依依');
     await click('问依依');
     near(await width(), saved, 'reopening chat');
     assert.equal(await draft.inputValue(), note);
     await back();
-    await open('JSON 格式化');
+    await open('文本处理');
     near(await width(), saved, 'another tool shares the width');
     assert.equal(await draft.inputValue(), '', 'another tool never shares a draft');
     await back();
-    await open('UUID 生成器');
+    await open('Hex 编解码');
     assert.equal(await draft.inputValue(), note, 'returning to the original tool preserves its draft');
     await click('放大对话');
     await separator.waitFor({ state: 'hidden' });
@@ -181,13 +181,13 @@ const { UDP_HEX } = require('./packet-fixture.cjs');
     near(await width(), saved, 'wide window restores preferred pixel width');
     await fits('wide window');
     assert.equal(await draft.inputValue(), note);
-    await shot('uuid-wide');
+    await shot('hex-wide');
     await page.setViewportSize(desktop);
     near(await width(), saved, 'returning to default window');
     await noMessages();
     await page.reload();
     await home();
-    await open('UUID 生成器');
+    await open('Hex 编解码');
     near(await width(), saved, 'width survives reload');
     assert.equal(await draft.inputValue(), '', 'private drafts stay in memory, unlike the width preference');
     await separator.dblclick();
@@ -207,6 +207,6 @@ const { UDP_HEX } = require('./packet-fixture.cjs');
     }
     await noMessages();
     assert.deepEqual(errors, []);
-    console.log('PASS: all 21 chat dividers, pointer and keyboard limits, reset, shared width, draft isolation, compact/full layouts and reload. No model calls.');
+    console.log('PASS: all 16 chat dividers, pointer and keyboard limits, reset, shared width, draft isolation, compact/full layouts and reload. No model calls.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

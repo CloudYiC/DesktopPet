@@ -23,10 +23,10 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     await page.getByRole('heading',{name:'MQTT 调试助手',exact:true}).waitFor();
     await page.getByRole('button',{name:/^工具首页/}).click();
     const catalog = await page.getByRole('article').locator('h3').allTextContents();
-    assert.equal(catalog.length, 22);
+    assert.equal(catalog.length, 17);
     assert.ok(catalog.includes('长截图'));
     const names = catalog.filter(name => name !== '长截图'); // the capture surface has no AI context
-    assert.equal(names.length,21);
+    assert.equal(names.length,16);
     const overflow = [];
     for (const name of names) {
       await open(name);
@@ -46,11 +46,6 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
         });
         if (size[0] < 500 || size[1] > size[0]+1 || size[2] < 310 || size[3] > size[2]+1 || size[5] > size[4]+1) overflow.push({name,size});
         await page.screenshot({path:path.resolve(__dirname,'../artifacts/all-ask',name+'.png')});
-        if (name === '密码生成器') {
-          assert.deepEqual(choices,['引用生成规则']);
-          await click('引用生成规则');
-          assert.match(await refs.textContent(),/长度.*字符类型/);
-        }
         if (name === '定位与坐标转换') {
           assert.deepEqual(choices,['引用换算设置']);
           await click('引用换算设置');
@@ -62,7 +57,7 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
           await click('引用算法');
           assert.doesNotMatch(await refs.textContent(),/private-hash-source/);
         }
-        if (name === 'JSON 格式化') {
+        if (name === '文本处理') {
           const area = page.getByTestId('codec-input');
           await area.fill('{"public":123,"private":456}');
           await area.evaluate(el => el.setSelectionRange(10,13));
@@ -80,6 +75,20 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
           await click('返回并排');
           assert.equal(await area.inputValue(),'{"keep":true}');
           await talk.fill('explain selection');
+          const switchTo = mode => page.getByRole('tab', { name: mode, exact: true }).click();
+          await switchTo('文本比较');
+          assert.equal(await refs.count(), 0);
+          assert.equal(await talk.inputValue(), '');
+          assert.equal(await chat.getByRole('button', {name:'引用当前差异'}).count(), 1);
+          await talk.fill('compare only');
+          await switchTo('Base64');
+          assert.equal(await refs.count(), 0);
+          assert.equal(await talk.inputValue(), '');
+          await switchTo('文本比较');
+          assert.equal(await talk.inputValue(), 'compare only');
+          await switchTo('JSON 格式化');
+          assert.equal(await refs.locator('pre').textContent(),'123');
+          assert.equal(await talk.inputValue(),'explain selection');
           await talk.press('Control+Enter');
           const modal = page.getByRole('dialog');
           await modal.waitFor();
@@ -121,7 +130,7 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
       await click('← 返回工具列表');
     }
     assert.equal((await calls()).length,1);
-    for (const name of ['JSON 格式化','网络调试助手','图片转换器']) {
+    for (const name of ['文本处理','网络调试助手','图片转换器']) {
       await open(name);
       await click('问依依');
       assert.equal(await talk.inputValue(),'草稿：' + name);
@@ -135,6 +144,6 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(overflow,[]);
-    console.log('PASS: all 21 tool entries, independent drafts, explicit snapshots, privacy, 3 viewport sizes and one reviewed synthetic model call.');
+    console.log('PASS: all 16 tool entries, independent drafts, explicit snapshots, privacy, 3 viewport sizes and one reviewed synthetic model call.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

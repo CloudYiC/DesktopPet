@@ -15,7 +15,7 @@ const styleFiles = [
   // byte columns and payload-field placement. Their theme checks remain below.
   ...['DatabaseStudio', 'ImageToolbox', 'Toolbox', 'SerialDebugger',
     'UtilityCodecWorkspace', 'UtilitySpecializedWorkspace',
-    'TextDiffWorkspace', 'RegexWorkspace'].map((name) => `frontend/src/toolbox/${name}.module.scss`),
+    'TextDiffWorkspace'].map((name) => `frontend/src/toolbox/${name}.module.scss`),
   'shared/tool-workspace/ToolWorkspaceHeader.module.scss',
 ];
 
@@ -57,6 +57,11 @@ function geometry(source, file) {
     // so no changes to the normal workspace geometry go unnoticed.
     function normalGeometry(source) {
       const rules = geometry(source, file);
+      // The desktop no longer renders either generator. Keep the timestamp guard.
+      if (file.endsWith('/UtilitySpecializedWorkspace.module.scss')) {
+        return rules.map(([key, props]) => [key.replace(', .uuidList button', ''), props])
+          .filter(([key]) => !/\.(uuidList|numberInput|lengthRange|parameterHint|passwordResult|passwordValue|passwordRules|privacyNote)\b|\.resultHeading \.actions/.test(key));
+      }
       const media = file.endsWith('/DatabaseStudio.module.scss') ? 1100 : file.endsWith('/ImageToolbox.module.scss') ? 1050 : null;
       if (!media) return rules;
       const dock = rules.filter(([key]) => key.startsWith('@container ask-tool '));
@@ -90,7 +95,7 @@ function geometry(source, file) {
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:18779/?mode=dashboard');
     await page.getByRole('button', { name: /^工具首页/ }).click();
     const names = await page.getByRole('article').filter({ has: page.getByRole('button', { name: '打开', exact: true }) }).locator('h3').allTextContents();
-    assert.equal(names.length, 22);
+    assert.equal(names.length, 17);
     assert.equal(names.filter((name) => name === '网络调试助手').length, 1);
     assert.equal(names.includes('发包工具'), false);
     for (const theme of ['apricot', 'cloud', 'rose']) {
@@ -153,12 +158,12 @@ function geometry(source, file) {
             }
             await modes.getByRole('tab', { name: 'TCP 客户端', exact: true }).click();
           }
-          if (name === 'Base64') {
+          if (name === '文本处理') {
             const input = page.getByRole('region', { name: '输入区域' });
             const result = page.getByRole('region', { name: '输出区域' });
             assert.notEqual(await input.locator('header').evaluate((el) => getComputedStyle(el).backgroundColor), await result.locator('header').evaluate((el) => getComputedStyle(el).backgroundColor), 'input and output are visually distinct');
           }
-          if (['JSON 格式化', '网络调试助手', 'MQTT 调试助手', 'Modbus 调试助手', '数据库工作台', '图片转换器', '十六进制报文分析器', '文本比较'].includes(name)) {
+          if (['文本处理', '网络调试助手', 'MQTT 调试助手', 'Modbus 调试助手', '数据库工作台', '图片转换器', '十六进制报文分析器'].includes(name)) {
             await page.screenshot({ path: path.join(output, `${name}-${theme}.png`), fullPage: true, animations: 'disabled' });
           }
         }
@@ -167,6 +172,6 @@ function geometry(source, file) {
       }
     }
     assert.deepEqual(errors, []);
-    console.log('PASS palette UI: all 22 tools / 3 themes open; 19 palette-aligned titles, readable solid actions, distinct input/output and unchanged sidebar. Synthetic preview only.');
+    console.log('PASS palette UI: all 17 tools / 3 themes open; 14 palette-aligned titles, readable solid actions, distinct input/output and unchanged sidebar. Synthetic preview only.');
   } finally { await context.close(); await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

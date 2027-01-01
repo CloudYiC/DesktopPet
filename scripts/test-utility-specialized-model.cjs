@@ -18,17 +18,7 @@ const loaded = new Module(filename, module);
 loaded.filename = filename;
 loaded.paths = Module._nodeModulePaths(path.dirname(filename));
 loaded._compile(compiled.outputText, filename);
-const { boundedInteger, timestampMilliseconds, unixSecondsText, localDateText } = loaded.exports;
-
-test('UUID and password bounds accept both edges without rounding', () => {
-  for (const [minimum, maximum, label] of [[1, 50, 'UUID 数量'], [4, 128, '密码长度']]) {
-    assert.equal(boundedInteger(String(minimum), minimum, maximum, label), minimum);
-    assert.equal(boundedInteger(` ${maximum} `, minimum, maximum, label), maximum);
-    for (const value of ['', ' ', '1.5', '5e1', '0x10', '12abc', '+5', String(minimum - 1), String(maximum + 1), '9007199254740993']) {
-      assert.throws(() => boundedInteger(value, minimum, maximum, label));
-    }
-  }
-});
+const { timestampMilliseconds, unixSecondsText, localDateText } = loaded.exports;
 
 test('timestamp unit is explicit; integers are normalized without inferring digits', () => {
   assert.equal(timestampMilliseconds('0', 'seconds'), 0);
