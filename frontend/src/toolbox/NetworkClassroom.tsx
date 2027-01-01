@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
+import { ClassroomDialog } from './Classroom';
 import styles from './NetworkClassroom.module.scss';
 
 type Direction = 'idle' | 'out' | 'back';
@@ -111,8 +111,6 @@ function Diagram({ mode, step, joined, paused }: { mode: Mode; step: number; joi
 
 // Illustration only. The lesson never receives a draft, socket, or bridge command.
 export function NetworkClassroom({ initialMode = 'tcp-client', repeating, onClose }: Props) {
-  const modal = useRef<HTMLDialogElement>(null);
-  const title = useId();
   const [mode, setMode] = useState<Mode>(initialMode === 'udp' ? 'unicast' : initialMode);
   const [step, setStep] = useState(0);
   const [playback, setPlayback] = useState<'manual' | 'playing' | 'paused'>('manual');
@@ -122,15 +120,6 @@ export function NetworkClassroom({ initialMode = 'tcp-client', repeating, onClos
   const last = step === steps.length - 1;
   const [headline, description] = steps[step];
   const jump = (index: number) => { setPlayback('manual'); setStep(index); };
-  useLayoutEffect(() => {
-    const dialog = modal.current!;
-    const trigger = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
   useEffect(() => {
     if (!playing) return;
     const timer = window.setTimeout(() => {
@@ -140,15 +129,10 @@ export function NetworkClassroom({ initialMode = 'tcp-client', repeating, onClos
     return () => window.clearTimeout(timer);
   }, [playing, step, steps]);
 
-  return createPortal(<dialog ref={modal} className={styles.dialog} data-testid="network-classroom"
-    aria-labelledby={title} onCancel={event => { event.preventDefault(); onClose(); }}>
-    <header className={styles.header}>
-      <h2 id={title}>依依课堂</h2><span>网络通信入门 · 离线演示</span>
-      <button type="button" aria-label="关闭依依课堂" onClick={onClose}>
-        <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
-      </button>
-    </header>
-    {repeating && <p role="status" className={styles.caution}>实际网络仍在重复发送。如需停止，请关闭课堂后停止发送。</p>}
+  const linuxTopic = { 'tcp-client': 0, 'tcp-server': 1, unicast: 2, broadcast: 2, multicast: 3 }[mode];
+  return <ClassroomDialog toolId="network-debugger" initialTopic={linuxTopic} demoClass={styles.dialog}
+    testId="network-classroom" onClose={onClose} onLeaveDemo={() => { if (playing) setPlayback('paused'); }}
+    warning={repeating ? '实际网络仍在重复发送。如需停止，请关闭课堂后停止发送。' : undefined}>
     <div className={styles.content}>
       <nav aria-label="通信方式">
         {(Object.keys(lessons) as Mode[]).map(key => <button type="button" key={key} aria-pressed={key === mode}
@@ -175,5 +159,5 @@ export function NetworkClassroom({ initialMode = 'tcp-client', repeating, onClos
       }}>{playing ? '暂停演示' : last ? '重新播放' : '播放演示'}</button>
       <button type="button" disabled={last} onClick={() => jump(step + 1)}>下一步</button>
     </footer>
-  </dialog>, document.body);
+  </ClassroomDialog>;
 }

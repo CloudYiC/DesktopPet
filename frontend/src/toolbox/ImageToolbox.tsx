@@ -3,6 +3,7 @@ import { requestImageSave } from '../bridge/hostBridge';
 import { ToolAsk } from '../assistant/ToolAsk';
 import type { ImageExportFormat } from '../types';
 import type { ToolDefinition } from './catalog';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import type { BackgroundOptions } from './imageBackground';
 import { encodeOutput, estimateBackground, makeCanvas, toHex, toRgb } from './imageRendering';
@@ -151,6 +152,7 @@ export function ImageToolbox({ tool, onBack }: { tool: ToolDefinition; onBack():
 
   return <section className={`${styles.imageToolbox} ${source ? styles.loaded : ''}`}>
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <ToolAsk sources={[{
         label: '引用转换参数', disabled: !source || loading,
         getText: () => {

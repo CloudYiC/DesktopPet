@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LinuxClassroom } from './Classroom';
 import { PacketWorkbench, type PacketSnapshot } from '../../../shared/packet-inspector/PacketWorkbench';
 import { hexBytes, rangeText } from '../../../shared/packet-inspector/workbenchModel';
 import { AskYiyiPanel } from '../assistant/AskYiyiPanel';
@@ -45,10 +46,10 @@ export function PacketInspector({ tool, onBack }: PacketInspectorProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const close = () => { setOpen(false); setExpanded(false); };
-  const actions = <button type="button" data-testid="packet-ask-toggle" className={styles.toggle} aria-expanded={open}
+  const actions = <><LinuxClassroom toolId={tool.id} /><button type="button" data-testid="packet-ask-toggle" className={styles.toggle} aria-expanded={open}
     aria-controls="packet-chat" onClick={() => open ? close() : setOpen(true)}>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M10 2c0 7-3 10-8 10 5 0 8 3 8 10 0-7 3-10 8-10-5 0-8-3-8-10zM19 2v6m-3-3h6" /></svg>问依依
-  </button>;
+  </button></>;
 
   return <PacketWorkbench title={tool.name} onBack={onBack} analyze={isNativeHost ? analyzeNative : undefined}
     companion={{ open, expanded, actions, panel: snapshot =>

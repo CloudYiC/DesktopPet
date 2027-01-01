@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { isNativeHost } from '../bridge/hostBridge';
 import { isModbusWrite, modbusCall, modbusFunctions, modbusProtocolAddress, modbusQuantityLimit, modbusReference,
   type ModbusConnection, type ModbusLog, type ModbusPoll, type ModbusRequest, type ModbusResult, type ModbusSnapshot } from '../bridge/modbusBridge';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAsk } from '../assistant/ToolAsk';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -150,6 +151,7 @@ export function ModbusDebugger({ tool, onBack }: { tool: ToolDefinition; onBack(
   }
   return <section className={styles.workspace} data-testid="modbus-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <ToolAsk sources={[
         { label: '引用筛选结果', disabled: !rows.length, getText: quoteResults },
         { label: '引用最新报文', disabled: !latestFrame?.hex, getText: () => {

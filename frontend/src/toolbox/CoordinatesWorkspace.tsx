@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import { PaneDivider } from '../../../shared/tool-workspace/PaneDivider';
@@ -187,6 +188,7 @@ export function CoordinatesWorkspace({ tool, onBack }: Props) {
 
   return <section className={s.workspace} data-testid="coordinates-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <ToolAsk sources={[{ label: '引用换算设置', getText: () =>
         'WGS 84；输入：' + modes[mode] + '；经纬度用十进制度，长度用米；缺失椭球高：' + (assume ? '按 0 m 估算' : '不估算') }]} />
     </ToolWorkspaceHeader>

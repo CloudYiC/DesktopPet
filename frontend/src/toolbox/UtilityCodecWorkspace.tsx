@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { executeTool } from '../bridge/hostBridge';
 import type { ToolExecuteRequest } from '../types';
 import type { ToolDefinition } from './catalog';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAskButton, ToolAskPanel } from '../assistant/ToolAsk';
 import { CODEC_INPUT_LIMIT, codecModes, codecSample, formatHexOutput, textMetrics } from './utilityCodecModel';
@@ -134,7 +135,10 @@ export function UtilityCodecWorkspace({ tool, onBack, active = true }: {
     if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); if (!event.repeat) void run(); }
   }}>
-    {onBack && <ToolWorkspaceHeader title={tool.name} onBack={onBack}><ToolAskButton /></ToolWorkspaceHeader>}
+    {onBack && <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
+      <ToolAskButton />
+    </ToolWorkspaceHeader>}
     {active && <ToolAskPanel sources={isHash ? [
       { label: '引用算法', getText: () => algorithm },
       { label: '引用摘要', disabled: resultUnavailable, getText: () => current ? `${algorithm}: ${current.output}` : '' },

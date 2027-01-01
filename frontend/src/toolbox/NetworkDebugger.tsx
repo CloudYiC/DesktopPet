@@ -4,7 +4,7 @@ import type { NetworkDebugEvent, NetworkSessionSnapshot, NetworkStartOptions, Ne
 import { bindingSignature, useNetworkAdapters } from './useNetworkAdapters';
 import { classifyUdpDestination, subnetBroadcast } from './udpDestination';
 import { NetworkClassroom } from './NetworkClassroom';
-import lessonStyles from './NetworkClassroom.module.scss';
+import { ClassroomButton } from './Classroom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PacketTemplateDialog } from './PacketTemplateDialog';
 import { PacketTemplateEditor } from './PacketTemplateEditor';
@@ -420,11 +420,7 @@ export function NetworkDebugger({ tool, onBack }: { tool: ToolDefinition; onBack
   const disconnectLabel = mode === 'tcp-server' ? '停止监听' : mode === 'udp' ? '解除绑定' : '断开连接';
   return <section className={styles.workspace} data-testid="network-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
-      <button className={lessonStyles.launch} type="button" aria-haspopup="dialog" onClick={() => setLessonOpen(true)}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14M5.5 9l3 .4m7 0 3-.4M5.5 13l3 .4m7 0 3-.4" />
-        </svg>依依课堂
-      </button>
+      <ClassroomButton onOpen={() => setLessonOpen(true)} />
       <ToolAsk sources={[
         { label: '引用最近接收', disabled: !recent.received?.dataHex, getText: () => quoteTraffic(recent.received) },
         { label: '引用最近发送', disabled: !recent.sent?.dataHex, getText: () => quoteTraffic(recent.sent) },

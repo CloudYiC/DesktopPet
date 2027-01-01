@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -166,6 +167,7 @@ export function LongScreenshot({ tool, onBack }: { tool: ToolDefinition; onBack(
   const issue = error && <p role="alert" className={s.error}>{error}</p>;
   return <section className={s.workspace} data-testid="long-screenshot-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <span className={s.private}><Icon name="shield" />本机处理</span>
     </ToolWorkspaceHeader>
     {capture ? <>

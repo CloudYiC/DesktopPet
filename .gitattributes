@@ -17,4 +17,5 @@ out/dist/CloudYiAssistant-Setup-1.6.1.exe filter=lfs diff=lfs merge=lfs -text
 out/dist/CloudYiAssistant-Setup-1.7.0.exe filter=lfs diff=lfs merge=lfs -text
 out/dist/CloudYiAssistant-Setup-1.8.0.exe filter=lfs diff=lfs merge=lfs -text
 out/dist/CloudYiAssistant-Setup-1.9.0.exe filter=lfs diff=lfs merge=lfs -text
+out/dist/CloudYiAssistant-Setup-1.10.0.exe filter=lfs diff=lfs merge=lfs -text
 out/dist/*.exe.manifest.json text eol=lf

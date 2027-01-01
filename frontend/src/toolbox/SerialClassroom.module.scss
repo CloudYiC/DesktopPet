@@ -1,16 +1,5 @@
 @use '../../../shared/tool-workspace/toolPalette' as p;
 
-button.launch.launch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: p.$teal-soft;
-  border-color: #c0dfd9;
-  color: #126d68;
-  font-weight: 650;
-  &:hover { border-color: p.$teal; }
-}
-
 .dialog {
   box-sizing: border-box;
   position: fixed;
@@ -52,18 +41,7 @@ button.launch.launch {
   }
   .primary { background: p.$primary; border-color: p.$primary; color: white; font-weight: 650; }
 }
-.header {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 14px 20px;
-  border-bottom: 1px solid p.$line;
-  .brand { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: p.$teal; background: p.$teal-soft; }
-  h2 { font: inherit; font-size: 1.1rem; font-weight: 700; }
-  .subtitle { border-left: 1px solid p.$line; padding-left: 12px; font-size: .82rem; color: p.$muted; }
-  button { margin-left: auto; padding: 6px; border-color: transparent; color: p.$muted; }
-}
-.caution, .error { padding: 7px 16px; color: p.$amber; background: p.$amber-soft; font-size: .8rem; }
+.error { padding: 7px 16px; color: p.$amber; background: p.$amber-soft; font-size: .8rem; }
 .body { display: grid; min-height: 0; grid-template-columns: 191px minmax(0, 1fr); }
 .nav {
   display: flex;
@@ -209,7 +187,6 @@ button.launch.launch {
 @media (max-width: 800px), (max-height: 550px) {
   .dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
   .body { display: flex; flex-direction: column; }
-  .header { padding: 8px 14px; }
   .nav {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 10px; flex-shrink: 0; border: 0;
     button { padding: 6px 3px; justify-content: center; gap: 5px; font-size: .8rem; }
@@ -226,7 +203,7 @@ button.launch.launch {
   .actions .next { margin-left: 0; }
 }
 @media (max-width: 440px) {
-  .nav .index, .header .subtitle { display: none; }
+  .nav .index { display: none; }
   .device { padding-bottom: 44px; .entered { top: calc((100% - 44px) * .54); } .received { top: calc((100% - 44px) * .41); } }
   .device span { inset: auto -2px 0; min-height: 38px; }
   .choices button { padding: 8px 2px; }

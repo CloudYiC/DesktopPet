@@ -10,6 +10,7 @@ import {
 } from '../bridge/hostBridge';
 import type { InstalledSoftware, SoftwareCleanupPlan, SoftwareResidual } from '../types';
 import type { ToolDefinition } from './catalog';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -232,6 +233,7 @@ export function SoftwareUninstaller({ tool, onBack }: { tool: ToolDefinition; on
   return <section className={styles.workspace} data-testid="software-uninstaller-workspace">
     <div className={styles.topbar}>
       <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+        <LinuxClassroom toolId={tool.id} />
         <ToolAsk sources={[{
           label: '引用软件摘要', disabled: !selected || !!busy || !!listError,
           getText: () => {

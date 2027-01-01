@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { executeTool } from '../bridge/hostBridge';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAsk } from '../assistant/ToolAsk';
 import type { ToolDefinition } from './catalog';
@@ -118,7 +119,10 @@ export function UtilitySpecializedWorkspace({ tool, onBack }: Props) {
       if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void run(); }
     }}>
-      <ToolWorkspaceHeader title={tool.name} onBack={onBack}><ToolAsk sources={askSources} /></ToolWorkspaceHeader>
+      <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+        <LinuxClassroom toolId={tool.id} />
+        <ToolAsk sources={askSources} />
+      </ToolWorkspaceHeader>
       <section className={styles.controls} aria-label="工具参数">
         <div className={styles.controlHeading}>
           <h3>时间戳转换</h3>

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { AskWorkspace, ToolAskButton } from '../assistant/ToolAsk';
 import { TEXT_MODES, type TextMode, type ToolDefinition } from './catalog';
@@ -42,6 +43,7 @@ export function TextWorkspace({ tool, initialMode, onBack }: Props) {
               }}>{mode.name}</button>
           ))}
         </div>
+        <LinuxClassroom toolId={tool.id} initialTopic={TEXT_MODES.indexOf(active)} />
         <ToolAskButton />
       </ToolWorkspaceHeader>
       {TEXT_MODES.map(mode => (

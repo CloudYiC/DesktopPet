@@ -4,6 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ToolAsk } from '../assistant/ToolAsk';
 import type { PortEntry } from '../types';
 import type { ToolDefinition } from './catalog';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import styles from './PortManagerWorkspace.module.scss';
 
@@ -62,6 +63,7 @@ export function PortManagerWorkspace({ tool, onBack }: { tool: ToolDefinition; o
   };
   return <section className={styles.workspace} data-testid="port-manager-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <ToolAsk sources={[{
         label: '引用筛选统计', disabled: !filtered.length || busy || terminating || !!error,
         getText: () => {

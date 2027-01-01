@@ -1,5 +1,5 @@
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ClassroomButton, ClassroomDialog } from './Classroom';
 import { openSerialLessonVideo } from '../bridge/hostBridge';
 import { serialPayload } from '../bridge/serialBridge';
 import styles from './SerialClassroom.module.scss';
@@ -15,13 +15,6 @@ const chapters = [
 ] as const;
 type Mode = 'text' | 'hex';
 
-function BookIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14M5.5 9l3 .4m7 0 3-.4M5.5 13l3 .4m7 0 3-.4" />
-  </svg>;
-}
-
 function PlayIcon() {
   return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
     <path fill="currentColor" d="M4 2.8Q4 1.6 5.2 2.3l8 5q1.1.7 0 1.4l-8 5Q4 14.4 4 13.2Z" />
@@ -33,43 +26,22 @@ function PlayIcon() {
 export const SerialClassroom = memo(function SerialClassroom({ repeating }: { repeating: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button className={styles.launch} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      <BookIcon />依依课堂
-    </button>
-    {open && <ClassroomDialog repeating={repeating} close={() => setOpen(false)} />}
+    <ClassroomButton onOpen={() => setOpen(true)} />
+    {open && <SerialLesson repeating={repeating} close={() => setOpen(false)} />}
   </>;
 });
 
-function ClassroomDialog({ repeating, close }: { repeating: boolean; close(): void }) {
-  const modal = useRef<HTMLDialogElement>(null);
+function SerialLesson({ repeating, close }: { repeating: boolean; close(): void }) {
   const content = useRef<HTMLDivElement>(null);
-  const title = useId();
   const [section, setSection] = useState(0);
   const [sample, setSample] = useState('41');
   const [mode, setMode] = useState<Mode>('text');
   const [answer, setAnswer] = useState<Mode>();
   const [file, setFile] = useState<File>();
   const position = useRef(0);
-  useLayoutEffect(() => {
-    const dialog = modal.current!;
-    const trigger = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
   useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0; }, [section]);
-  return createPortal(<dialog className={styles.dialog} data-testid="serial-classroom" ref={modal}
-    aria-labelledby={title} onCancel={e => { e.preventDefault(); close(); }}>
-    <header className={styles.header}>
-      <span className={styles.brand}><BookIcon /></span>
-      <h2 id={title}>依依课堂</h2><span className={styles.subtitle}>串口调试入门</span>
-      <button type="button" aria-label="关闭依依课堂" onClick={close}>
-        <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
-      </button>
-    </header>
-    {repeating && <div role="status" className={styles.caution}>真实串口仍在循环发送。如需停止，请关闭课堂后取消「循环发送」。</div>}
+  return <ClassroomDialog toolId="serial-debugger" demoClass={styles.dialog} testId="serial-classroom"
+    onClose={close} warning={repeating ? '真实串口仍在循环发送。如需停止，请关闭课堂后取消「循环发送」。' : undefined}>
     <div className={styles.body}>
       <nav className={styles.nav} aria-label="课程目录">
         <div className={styles.course}><span>第 01 课</span><strong>文本与 HEX</strong></div>
@@ -90,7 +62,7 @@ function ClassroomDialog({ repeating, close }: { repeating: boolean; close(): vo
         }} close={close} />}
       </div>
     </div>
-  </dialog>, document.body);
+  </ClassroomDialog>;
 }
 
 function Device({ receiver, value }: { receiver?: boolean; value: string }) {

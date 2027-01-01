@@ -1,16 +1,5 @@
 @use '../../../shared/tool-workspace/toolPalette' as p;
 
-button.launch.launch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: p.$teal-soft;
-  border-color: #c0dfd9;
-  color: #126d68;
-  font-weight: 650;
-  &:hover { border-color: p.$teal; }
-}
-
 .dialog {
   position: fixed;
   inset: 0;
@@ -57,7 +46,7 @@ button.launch.launch {
     [aria-pressed='true'] { color: #11645e; background: p.$teal-soft; border-color: #66aba3; }
   }
 }
-.header, .controls {
+.controls {
   display: flex;
   flex: none;
   gap: 10px;
@@ -65,13 +54,6 @@ button.launch.launch {
   align-items: center;
   span { font-size: .82rem; color: p.$muted; }
 }
-.header {
-  border-bottom: 1px solid p.$line;
-  h2 { font-size: 1.1rem; }
-  span { border-left: 1px solid p.$line; padding-left: 12px; }
-  button { margin-left: auto; padding: 6px; border-color: transparent; color: p.$muted; }
-}
-.caution { padding: 7px 16px; color: p.$amber; background: p.$amber-soft; font-size: .8rem; }
 .content {
   min-height: 0;
   overflow: auto;
@@ -167,7 +149,7 @@ button.launch.launch {
 
 @media (max-width: 700px), (max-height: 640px) {
   .content { padding: 10px 12px; }
-  .header, .controls { padding: 8px 12px; }
+  .controls { padding: 8px 12px; }
   .diagram { margin: 10px 0; }
   .nodes { padding: 4px 2%; }
   .explanation { min-height: 88px; }
@@ -194,7 +176,7 @@ button.launch.launch {
   }
 }
 @media (max-height: 570px) {
-  .header, .controls { padding-block: 5px; }
+  .controls { padding-block: 5px; }
   .content { padding-block: 6px; }
   .dialog nav button { min-height: 30px; padding-block: 3px; }
   .diagram { margin-block: 6px; }

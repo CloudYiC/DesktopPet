@@ -3,6 +3,7 @@ import { requestSystemSnapshot } from '../bridge/hostBridge';
 import { ToolAsk } from '../assistant/ToolAsk';
 import type { SystemSnapshot } from '../types';
 import type { ToolDefinition } from './catalog';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { NetworkAdaptersPanel } from './NetworkAdaptersPanel';
 import styles from './SystemCenterWorkspace.module.scss';
@@ -70,6 +71,7 @@ export function SystemCenterWorkspace({ tool, onBack }: SystemCenterProps) {
     <section className={styles.workspace} data-testid="system-center-workspace">
       <div className={styles.topbar}>
         <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+          <LinuxClassroom toolId={tool.id} />
           <ToolAsk sources={[{
             label: '引用系统摘要', disabled: !snapshot || busy || !!error,
             getText: () => {

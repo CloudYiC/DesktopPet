@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAsk } from '../assistant/ToolAsk';
 import { ActionToast, useActionToast } from '../../../shared/tool-workspace/ActionToast';
@@ -371,6 +372,7 @@ export function MqttDebugger({ tool, onBack }: { tool: ToolDefinition; onBack():
 
   return <section className={styles.workspace} data-testid="mqtt-workspace">
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <ToolAsk sources={[
         { label: '引用选中消息', disabled: !selected, getText: () => {
           if (!selected) throw new Error('请先在消息记录中选择一条消息。');

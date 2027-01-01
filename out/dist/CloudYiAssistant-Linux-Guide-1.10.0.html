@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linux 命令速查 · 云依助手</title>
+  <style>
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #1b3444; background: #f3f7f8; font: 16px/1.65 system-ui, sans-serif; }
+  main { max-width: 960px; margin: auto; padding: 32px 16px 64px; }
+  header, section { padding: clamp(16px, 4vw, 36px); background: white; border: 1px solid #d8e4e7; border-radius: 16px; }
+  header { border-top: 5px solid #147c75; }
+  section { margin-top: 24px; scroll-margin-top: 16px; }
+  h1, h2, h3, p, ol { margin: 0; }
+  h1 { font-size: clamp(26px, 5vw, 36px); }
+  h2 { font-size: 24px; }
+  h3 { font-size: 19px; }
+  small, h3, a { color: #086e6a; }
+  small { font-weight: 700; letter-spacing: .08em; }
+  a { text-underline-offset: 4px; }
+  a:hover { color: #12498b; }
+  p { margin-top: 4px; color: #4b6271; }
+  nav { margin-top: 20px; }
+  nav div { display: flex; gap: 4px 18px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #e1eaed; }
+  nav strong { min-width: 6em; }
+  article { border-top: 1px solid #e1eaed; margin-top: 22px; padding-top: 18px; }
+  ol { padding-left: 1.6em; }
+  li { margin-top: 16px; }
+  li::marker { color: #086e6a; font-weight: 700; }
+  code { display: block; padding: 12px 16px; margin: 6px 0; border-radius: 8px; background: #182e3e; color: #f2ffff;
+    font: 15px/1.65 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+  aside { margin-top: 16px; padding: 10px 16px; border-left: 3px solid #b17b34; background: #fff8ea; color: #734f20; }
+  footer { margin-top: 18px; text-align: right; }
+  @media (max-width: 540px) { nav strong { width: 100%; } ol { padding-left: 1.2em; } }
+  @media print {
+    body { background: white; font-size: 10pt; }
+    main, section, header { margin: 0; padding: 0; border: none; }
+    section { break-before: page; }
+    h2, h3, article > p { break-after: avoid; }
+    li, aside { break-inside: avoid; }
+    code { background: white; color: black; border: 1px solid #99a9b1; font-size: 9pt; padding: 6pt; }
+    footer { display: none; }
+  }
+</style>
+</head>
+<body>
+  <main>
+    <header id="index">
+      <small>云依助手 · 依依课堂</small>
+      <h1>Linux 命令速查</h1>
+      <p>共 17 个工具。点击目录跳转，按 Ctrl+F 搜索命令，按 Ctrl+P 打印。</p>
+      <p>本页可离线阅读。请先查看每节的使用条件，按实际环境替换示例参数，再逐条复制到终端。</p>
+      <nav aria-label="工具目录"><div><strong>数据处理</strong><a href="#text-tools">文本处理</a><a href="#hex">Hex 编解码</a><a href="#hash">哈希计算</a><a href="#timestamp">时间戳</a><a href="#database-studio">数据库工作台</a></div><div><strong>网络与协议</strong><a href="#url-encode">URL 编解码</a><a href="#packet-inspector">十六进制报文分析器</a><a href="#network-debugger">网络调试助手</a><a href="#serial-debugger">串口调试助手</a><a href="#mqtt-debugger">MQTT 调试助手</a><a href="#modbus-debugger">Modbus 调试助手</a></div><div><strong>系统工具</strong><a href="#system-inspector">系统中心</a><a href="#long-screenshot">长截图</a><a href="#port-manager">端口管理</a><a href="#software-uninstaller">软件卸载</a><a href="#coordinates">定位与坐标转换</a></div><div><strong>文件处理</strong><a href="#image-toolbox">图片转换器</a></div></nav>
+    </header>
+    <section id="text-tools">
+      <small>数据处理</small>
+      <h2>文本处理</h2>
+      <p>整理接口返回的 JSON、比较两份配置，或在文本和 Base64 之间转换。</p>
+      <article>
+      <h3>JSON 格式化</h3>
+      <p>需要 jq。示例可直接运行，处理文件时把 config.json 换成实际路径。</p>
+      <ol><li>
+        <strong>展开一行 JSON</strong>
+        <code>printf &#39;%s&#39; &#39;{&quot;port&quot;:9000,&quot;enabled&quot;:true}&#39; | jq &#39;.&#39;</code>
+        <p>点号表示输出整个对象。字段会分行缩进；输入有语法错误时，查看报错的行号和列号。</p>
+      </li><li>
+        <strong>只查看端口</strong>
+        <code>jq &#39;.port&#39; config.json</code>
+        <p>读取顶层的 port 字段。若字段不存在或值为空，会显示 null。</p>
+      </li><li>
+        <strong>压缩成单行</strong>
+        <code>jq -c &#39;.&#39; config.json</code>
+        <p>每个 JSON 值输出为一行，方便复制到消息框；原文件不变。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>文本比较</h3>
+      <p>需要 GNU diff。进入文件所在目录，按旧版、新版的顺序替换两个文件名。</p>
+      <ol><li>
+        <strong>先判断有没有变化</strong>
+        <code>diff -q old.conf new.conf</code>
+        <p>相同时没有输出，不同时会提示文件不同。若提示找不到文件，先核对路径。</p>
+      </li><li>
+        <strong>定位具体哪一行改了</strong>
+        <code>diff -u old.conf new.conf</code>
+        <p>看 @@ 后的内容：行首 − 表示旧版删除的行，+ 表示新版增加的行。</p>
+      </li><li>
+        <strong>排除 Windows 换行符的影响</strong>
+        <code>diff -u --strip-trailing-cr old.conf new.conf</code>
+        <p>如果刚才几乎每行都变了，这次却没有差异，通常只是 CRLF 与 LF 的区别。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>Base64</h3>
+      <p>需要 GNU coreutils 的 base64。下面使用已知的纯文本演示。</p>
+      <ol><li>
+        <strong>把文本编码成一行</strong>
+        <code>printf &#39;%s&#39; &#39;hello&#39; | base64 -w 0</code>
+        <p>结果为 aGVsbG8=。printf 不额外添加换行，-w 0 禁止输出折行。</p>
+      </li><li>
+        <strong>解码回文本</strong>
+        <code>printf &#39;%s&#39; &#39;aGVsbG8=&#39; | base64 -d</code>
+        <p>输出 hello。若出现 invalid input，检查复制时是否遗漏字符或末尾的等号。</p>
+      </li><li>
+        <strong>不确定是不是文本时，先看字节</strong>
+        <code>printf &#39;%s&#39; &#39;/gEASg==&#39; | base64 -d | od -An -tx1</code>
+        <p>这里显示 fe 01 00 4a。二进制数据不必强行当作文字显示。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="hex">
+      <small>数据处理</small>
+      <h2>Hex 编解码</h2>
+      <p>区分文本和二进制报文：同一串 Hex 可以按 UTF-8 读文字，也可以逐字节看数值。</p>
+      <article>
+      <h3>文本与字节</h3>
+      <p>需要 Python 3.8 或更新版本，终端使用 UTF-8。</p>
+      <ol><li>
+        <strong>文字转 Hex</strong>
+        <code>python3 -c &#39;print(&quot;云依&quot;.encode(&quot;utf-8&quot;).hex(&quot; &quot;))&#39;</code>
+        <p>得到 e4 ba 91 e4 be 9d。这两个汉字按 UTF-8 编码共占 6 字节。</p>
+      </li><li>
+        <strong>Hex 转文字</strong>
+        <code>python3 -c &#39;print(bytes.fromhex(&quot;e4 ba 91 e4 be 9d&quot;).decode(&quot;utf-8&quot;))&#39;</code>
+        <p>输出“云依”。如果报 UnicodeDecodeError，说明这些字节不是完整、有效的 UTF-8 文本。</p>
+      </li><li>
+        <strong>串口数据转为逐字节的十进制数</strong>
+        <code>python3 -c &#39;print(list(bytes.fromhex(&quot;FE 01 00 4A&quot;)))&#39;</code>
+        <p>输出 [254, 1, 0, 74]。若多个字节合起来才是一个字段，还要按协议确认类型和字节序。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="hash">
+      <small>数据处理</small>
+      <h2>哈希计算</h2>
+      <p>核对 U 盘拷贝前后的文件，或检查两段看起来相同的文本是否逐字节一致。</p>
+      <article>
+      <h3>文件与文本校验</h3>
+      <p>需要 GNU coreutils。示例中的 setup.exe 是待核对的文件名，不会运行它。</p>
+      <ol><li>
+        <strong>核对文件的 SHA-256</strong>
+        <code>sha256sum setup.exe</code>
+        <p>把文件名前的 64 位十六进制摘要与原文件或可信发布方给出的完整值比对。不同就先检查文件和版本。</p>
+      </li><li>
+        <strong>计算一段文本的 SHA-256</strong>
+        <code>printf &#39;%s&#39; &#39;abc&#39; | sha256sum</code>
+        <p>摘要以 ba7816bf 开头。末尾的短横线代表输入来自管道，不属于摘要。</p>
+      </li><li>
+        <strong>对照旧系统的 MD5 值</strong>
+        <code>printf &#39;%s&#39; &#39;abc&#39; | md5sum</code>
+        <p>结果为 900150983cd24fb0d6963f7d28e17f72。若结果不同，检查是否多了空格或换行。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="timestamp">
+      <small>数据处理</small>
+      <h2>时间戳</h2>
+      <p>对齐设备和电脑的日志时间，先分清秒、毫秒，再核对 UTC 和本地时区。</p>
+      <article>
+      <h3>Unix 时间换算</h3>
+      <p>需要 GNU date。精简系统的 BusyBox date 可能不支持相同的日期格式。</p>
+      <ol><li>
+        <strong>查看当前 Unix 秒数</strong>
+        <code>date +%s</code>
+        <p>输出当前时间戳，单位是秒。设备日志中的单位以协议说明为准。</p>
+      </li><li>
+        <strong>秒转 UTC</strong>
+        <code>date -u -d &#39;@1700000000&#39; &#39;+%F %T UTC&#39;</code>
+        <p>输出 2023-11-14 22:13:20 UTC。@ 后填 Unix 秒，-u 指定 UTC。</p>
+      </li><li>
+        <strong>毫秒转本地时间</strong>
+        <code>date -d &#39;@1700000000.123&#39; &#39;+%F %T.%3N %z&#39;</code>
+        <p>把 1700000000123 的小数点向左移三位再填入。东八区显示 2023-11-15 06:13:20.123 +0800。</p>
+      </li><li>
+        <strong>从 UTC 日期反查秒数</strong>
+        <code>date -u -d &#39;2023-11-14 22:13:20&#39; +%s</code>
+        <p>输出 1700000000。-d 只按指定时间显示结果，不修改系统时间。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="database-studio">
+      <small>数据处理</small>
+      <h2>数据库工作台</h2>
+      <p>在终端只读查看已有的 SQLite 数据库，先找表，再确认列名和样例数据。</p>
+      <article>
+      <h3>SQLite 只读查询</h3>
+      <p>需要 sqlite3 命令行工具。把 app.db 换成已有的可信数据库路径，devices 换成实际表名。</p>
+      <ol><li>
+        <strong>列出表和视图</strong>
+        <code>sqlite3 -readonly app.db &#39;.tables&#39;</code>
+        <p>先从输出里找目标表名。只读打开时路径写错不会新建同名的空库。</p>
+      </li><li>
+        <strong>查看建表语句</strong>
+        <code>sqlite3 -readonly app.db &#39;.schema devices&#39;</code>
+        <p>在 CREATE TABLE 中确认列名、类型和主键。没有输出时先核对表名。</p>
+      </li><li>
+        <strong>查看前 10 行</strong>
+        <code>sqlite3 -readonly -header -column app.db &#39;SELECT * FROM devices LIMIT 10;&#39;</code>
+        <p>第一行是列名，下面最多显示 10 行。没有指定排序时，不一定是最新的数据。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="url-encode">
+      <small>网络与协议</small>
+      <h2>URL 编解码</h2>
+      <p>中文、空格和斜杠放进网址时，先分清要处理的是单个参数值还是整条 URL。</p>
+      <article>
+      <h3>URL 编解码</h3>
+      <p>需要 Python 3 的标准库 urllib.parse。只转换字符串，不会访问示例地址。</p>
+      <ol><li>
+        <strong>编码单个参数值</strong>
+        <code>python3 -c &#39;from urllib.parse import quote; print(quote(&quot;串口 A/B&quot;, safe=&quot;&quot;))&#39;</code>
+        <p>得到 %E4%B8%B2%E5%8F%A3%20A%2FB。空格变成 %20，参数里的斜杠也会变成 %2F。</p>
+      </li><li>
+        <strong>还原参数值</strong>
+        <code>python3 -c &#39;from urllib.parse import unquote; print(unquote(&quot;%E4%B8%B2%E5%8F%A3%20A%2FB&quot;))&#39;</code>
+        <p>输出“串口 A/B”。如果处理表单中用 + 表示的空格，改用 unquote_plus。</p>
+      </li><li>
+        <strong>保留网址的分隔符</strong>
+        <code>python3 -c &#39;from urllib.parse import quote; print(quote(&quot;http://127.0.0.1/log?name=串口 A&quot;, safe=&quot;:/?&amp;=#&quot;))&#39;</code>
+        <p>保留 ://、? 和 = 等结构。若参数值本身含有 &amp; 或 #，请单独编码这个值，再拼到地址后面。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="packet-inspector">
+      <small>网络与协议</small>
+      <h2>十六进制报文分析器</h2>
+      <p>按手册确认起点、偏移、长度、字节序和类型。同一组字节按不同规则会得出不同的值。</p>
+      <article>
+      <h3>按字段解码</h3>
+      <p>需要 Python 3。用串口日志里的连续 HEX 字节替换双引号内的示例，不含时间、偏移或 ASCII 列。</p>
+      <ol><li>
+        <strong>读两字节无符号整数</strong>
+        <code>python3 -c &#39;b = bytes.fromhex(&quot;B9 05&quot;); print(int.from_bytes(b, &quot;little&quot;), int.from_bytes(b, &quot;big&quot;))&#39;</code>
+        <p>先显示小端 1465，再显示大端 47365。字节顺序看协议规定，不能根据数值大小猜测。</p>
+      </li><li>
+        <strong>读四字节单精度浮点数</strong>
+        <code>python3 -c &#39;import struct; print(struct.unpack(&quot;&lt;f&quot;, bytes.fromhex(&quot;00 00 C0 3F&quot;))[0])&#39;</code>
+        <p>得到 1.5。&lt; 表示小端，f 表示 4 字节浮点数。若手册规定大端，改为 &gt;f。</p>
+      </li><li>
+        <strong>读八字节双精度浮点数</strong>
+        <code>python3 -c &#39;import struct; print(struct.unpack(&quot;&lt;d&quot;, bytes.fromhex(&quot;53 E1 45 80 54 8D 70 40&quot;))[0])&#39;</code>
+        <p>得到约 264.83313。只有手册确认这 8 字节是以度为单位的小端双精度航向字段，才能读作 264.83313°。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>定位字节偏移</h3>
+      <p>需要 GNU od 和 Python 3。frame.bin 是从帧头开始的原始二进制文件，不是写着十六进制字符的文本。</p>
+      <ol><li>
+        <strong>按十六进制偏移预览前 64 字节</strong>
+        <code>od -Ax -tx1 -v -N 64 frame.bin</code>
+        <p>左列是从 0 开始的偏移，后面每两位是 1 字节。-v 会展开连续重复的行。</p>
+      </li><li>
+        <strong>跳过开头 4 字节，读 2 字节</strong>
+        <code>od -An -tx1 -j 4 -N 2 frame.bin</code>
+        <p>对应偏移 4、5，也就是第 5 和第 6 个字节。若手册的偏移从载荷起算，还要加上帧头长度。</p>
+      </li><li>
+        <strong>直接从相同位置读小端整数</strong>
+        <code>python3 -c &#39;import struct; print(struct.unpack_from(&quot;&lt;H&quot;, open(&quot;frame.bin&quot;,&quot;rb&quot;).read(6), 4)[0])&#39;</code>
+        <p>H 表示两字节无符号整数。若报缓冲区不足，先检查是否少了帧头或只拿到半帧。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="network-debugger">
+      <small>网络与协议</small>
+      <h2>网络调试助手</h2>
+      <p>在同一台 Linux 电脑上开两个终端，一边接收，另一边发送。127.0.0.1 只指本机。各练习独立进行，用 Ctrl+C 结束等待。</p>
+      <article>
+      <h3>TCP 客户端</h3>
+      <p>需要 OpenBSD 版 nc（netcat-openbsd）。先让终端 1 模拟设备，再让终端 2 主动连接。</p>
+      <ol><li>
+        <strong>终端 1 · 等待连接，自动返回状态</strong>
+        <code>printf &#39;OK\n&#39; | nc -N -l 127.0.0.1 9000</code>
+        <p>空白表示正在等连接。若提示地址已占用，请给两条命令换同一个空闲端口。</p>
+      </li><li>
+        <strong>终端 2 · 连接并发一行文字</strong>
+        <code>printf &#39;STATUS\n&#39; | nc -N 127.0.0.1 9000</code>
+        <p>终端 1 收到 STATUS，终端 2 收到预设的 OK。-N 让 nc 在输入结束后关闭发送方向，仍能接收对方的数据。</p>
+      </li></ol>
+      <aside>此处 OK 是连接后自动发出的示例，不代表设备理解了指令。若连接被拒绝，检查终端 1 是否还在监听。</aside>
+    </article><article>
+      <h3>TCP 服务端</h3>
+      <p>需要 OpenBSD 版 nc 和 iproute2 的 ss。这次让设备先上报，本机只接收。</p>
+      <ol><li>
+        <strong>终端 1 · 启动本机监听</strong>
+        <code>nc -l 127.0.0.1 9000</code>
+        <p>保持这个终端打开。-l 表示等待客户端接入，还没有设备连上。</p>
+      </li><li>
+        <strong>终端 2 · 核对监听地址</strong>
+        <code>ss -ltn &#39;sport = :9000&#39;</code>
+        <p>看到 LISTEN 和 127.0.0.1:9000 即可继续。这个地址不接受其他电脑的连接。</p>
+      </li><li>
+        <strong>终端 2 · 模拟设备主动上报</strong>
+        <code>printf &#39;temp=23.5\n&#39; | nc -N 127.0.0.1 9000</code>
+        <p>回到终端 1 看 temp=23.5。要再次演练，先重新运行监听命令。谁先发起连接，谁就是客户端。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>UDP</h3>
+      <p>需要 OpenBSD 版 nc 和 iproute2。先试单播，再查看网卡的广播地址，不向局域网发送。</p>
+      <ol><li>
+        <strong>终端 1 · 等待本机 UDP 数据</strong>
+        <code>nc -u -l 127.0.0.1 9000</code>
+        <p>-u 表示 UDP。这里绑定本地端口收数据，不需要像 TCP 那样建立连接。</p>
+      </li><li>
+        <strong>终端 2 · 单播一条消息</strong>
+        <code>printf &#39;hello UDP\n&#39; | nc -u -w 1 127.0.0.1 9000</code>
+        <p>终端 1 显示 hello UDP 才说明收到了。终端 2 空闲约 1 秒会退出，仅凭退出不能判断送达。</p>
+      </li><li>
+        <strong>终端 2 · 分清单播与广播</strong>
+        <code>ip -4 address show</code>
+        <p>例如 inet 192.168.1.8/24 后的 brd 192.168.1.255 是该网段的广播地址。普通设备地址是单播，不要只看最后一段。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>UDP 组播</h3>
+      <p>需要 Python 3 和 iproute2。仅在 Linux 回环接口 lo 上演练，使用组地址 239.10.10.10、端口 24576。</p>
+      <ol><li>
+        <strong>终端 1 · 绑定端口并在 lo 加组</strong>
+        <code>python3 -c &#39;import socket as s
+g = &quot;239.10.10.10&quot;
+r = s.socket(s.AF_INET, s.SOCK_DGRAM)
+r.bind((g, 24576))
+r.setsockopt(s.IPPROTO_IP, s.IP_ADD_MEMBERSHIP, s.inet_aton(g) + s.inet_aton(&quot;127.0.0.1&quot;))
+print(r.recvfrom(1024))&#39;</code>
+        <p>整段复制。程序加组后等待一条消息，收到后退出并自动退组。</p>
+      </li><li>
+        <strong>终端 2 · 检查加组结果</strong>
+        <code>ip maddress show dev lo</code>
+        <p>在 inet 行找 239.10.10.10。这里只说明接口上有组成员，仍需核对接收端口。</p>
+      </li><li>
+        <strong>终端 2 · 通过 lo 发一条消息</strong>
+        <code>python3 -c &#39;import socket as s
+w = s.socket(s.AF_INET, s.SOCK_DGRAM)
+w.setsockopt(s.IPPROTO_IP, s.IP_MULTICAST_IF, s.inet_aton(&quot;127.0.0.1&quot;))
+w.setsockopt(s.IPPROTO_IP, s.IP_MULTICAST_TTL, 0)
+w.sendto(b&quot;hello group&quot;, (&quot;239.10.10.10&quot;, 24576))&#39;</code>
+        <p>终端 1 显示 hello group 和来源地址。发送方不必加组。TTL 为 0，仅在本机验证，不能证明其他设备能收到。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="serial-debugger">
+      <small>网络与协议</small>
+      <h2>串口调试助手</h2>
+      <p>先确认 Linux 给串口分配的设备名，再核对波特率、数据位、校验和停止位。没有设备也可以练习文本与 HEX 的区别。</p>
+      <article>
+      <h3>找串口</h3>
+      <p>常见 USB 转串口使用 ttyUSB 或 ttyACM 名称；下面以 /dev/ttyUSB0 为例，请换成实际设备。</p>
+      <ol><li>
+        <strong>查看已识别的 USB 串口</strong>
+        <code>find /dev -maxdepth 1 \( -name &#39;ttyUSB*&#39; -o -name &#39;ttyACM*&#39; \)</code>
+        <p>例如 /dev/ttyUSB0。没有输出表示没找到这两类名称，板载串口可能是 /dev/ttyS0 等。</p>
+      </li><li>
+        <strong>区分多台转接器</strong>
+        <code>ls -l /dev/serial/by-id/</code>
+        <p>查看每个名称后面箭头指向哪个 tty。系统没有生成稳定链接时，这个目录可能不存在。</p>
+      </li><li>
+        <strong>核对设备权限</strong>
+        <code>ls -l /dev/ttyUSB0</code>
+        <p>查看左侧读写权限和所属组。很多发行版使用 dialout，也可能是其他组。</p>
+      </li><li>
+        <strong>查看当前用户的组</strong>
+        <code>id -nG</code>
+        <p>和上一步对照。若遇到 Permission denied，联系管理员核对组或设备授权。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>参数与接收</h3>
+      <p>需要 GNU coreutils。仅在允许打开的空闲测试串口上查看；打开串口本身可能改变控制线、触发设备复位。</p>
+      <ol><li>
+        <strong>查看哪些进程正在使用串口</strong>
+        <code>fuser -v /dev/ttyUSB0</code>
+        <p>需要 psmisc 的 fuser。查看 PID 和 COMMAND；没有输出也可能是权限不足，不能据此断定端口空闲。</p>
+      </li><li>
+        <strong>确认端口可用后查看当前设置</strong>
+        <code>stty -F /dev/ttyUSB0 -a</code>
+        <p>例如 speed 115200 baud、cs8、-parenb、-cstopb 分别对应 115200、8 数据位、无校验、1 停止位，即 115200 8N1。</p>
+      </li><li>
+        <strong>仅在已设原始模式、关闭回显时接收</strong>
+        <code>timeout 5s dd if=/dev/ttyUSB0 bs=1 count=64 status=none | od -An -tx1 -v</code>
+        <p>使用现有设置，最多读 64 字节或等 5 秒，结束后按 HEX 显示。设备须能自动上报；若启用 echo 或 icanon，请跳过此步。</p>
+      </li></ol>
+      <aside>参数只能说明本机的设置，不能识别 RS-232、422 或 485 的电气接口，仍要核对设备手册和转接器。</aside>
+    </article><article>
+      <h3>文本与 HEX</h3>
+      <p>只用 printf 和 od 在终端查看字节，不打开串口，不给设备发数据。</p>
+      <ol><li>
+        <strong>把 41 当作两个字符</strong>
+        <code>printf &#39;%s&#39; &#39;41&#39; | od -An -tx1</code>
+        <p>得到 34 31，这两个字节分别表示字符 4 和 1。</p>
+      </li><li>
+        <strong>把 41 当作一个十六进制字节</strong>
+        <code>printf &#39;A&#39; | od -An -tx1</code>
+        <p>得到 41。设备手册写的是字节 0x41 时，HEX 模式填 41，文本模式填 A，效果相同。</p>
+      </li><li>
+        <strong>核对行尾</strong>
+        <code>printf &#39;A\r\n&#39; | od -An -tx1</code>
+        <p>得到 41 0d 0a，多出的两字节是回车和换行。是否追加要看协议。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="mqtt-debugger">
+      <small>网络与协议</small>
+      <h2>MQTT 调试助手</h2>
+      <p>先启动本机 Broker，再订阅主题，最后发布一条测试消息。Broker 负责按主题把消息转给订阅者。</p>
+      <article>
+      <h3>本机发布与订阅</h3>
+      <p>需要 Mosquitto 2.x 和 mosquitto-clients。开三个终端，只用空闲的本机测试端口 18883，勿连接业务 Broker。</p>
+      <ol><li>
+        <strong>终端 1 · 启动临时 Broker</strong>
+        <code>mosquitto -p 18883 -v</code>
+        <p>2.x 不指定配置文件时默认只允许本机连接。看到启动日志后保留此终端；若端口被占用，停止练习或给三条命令统一换端口。</p>
+      </li><li>
+        <strong>终端 2 · 等待一条状态消息</strong>
+        <code>mosquitto_sub -h 127.0.0.1 -p 18883 -t &#39;lesson/+/state&#39; -v -C 1</code>
+        <p>引号内的 + 匹配一层主题。等终端 1 显示订阅记录后再发布，-v 会同时打印主题和内容。</p>
+      </li><li>
+        <strong>终端 3 · 发布温度</strong>
+        <code>mosquitto_pub -h 127.0.0.1 -p 18883 -t &#39;lesson/device1/state&#39; -m &#39;{&quot;temp&quot;:23.5}&#39;</code>
+        <p>终端 2 应出现 lesson/device1/state 和温度 JSON，然后退出。若没收到，检查订阅顺序、端口和主题大小写。</p>
+      </li></ol>
+      <aside>本例不保留消息。再试一次时先重新订阅。练习结束回到终端 1 按 Ctrl+C 关闭临时 Broker。</aside>
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="modbus-debugger">
+      <small>网络与协议</small>
+      <h2>Modbus 调试助手</h2>
+      <p>把手册上的寄存器编号换成协议地址，再按寄存器类型读取。以下例子只读，不写设备。</p>
+      <article>
+      <h3>Modbus TCP 读寄存器</h3>
+      <p>需要 mbpoll、ss 和已运行的本机 Modbus TCP 测试模拟器。示例端口 1502、设备 ID 1，保持寄存器 0 和 1 可读。</p>
+      <ol><li>
+        <strong>确认模拟器已启动</strong>
+        <code>ss -ltn &#39;sport = :1502&#39;</code>
+        <p>应能看到对应的监听端口。请确认它是你的测试模拟器；若没启动，可以先看「离线读报文」。</p>
+      </li><li>
+        <strong>读两个保持寄存器</strong>
+        <code>mbpoll -m tcp -p 1502 -a 1 -t 4 -0 -r 0 -c 2 -1 127.0.0.1</code>
+        <p>-t 4 选保持寄存器，对应功能码 03。-0 让地址从 0 起算，-r 0 从第一个读，-c 2 读两个，-1 只轮询一次。</p>
+      </li><li>
+        <strong>按十六进制复查</strong>
+        <code>mbpoll -m tcp -p 1502 -a 1 -t 4:hex -0 -r 0 -c 2 -1 127.0.0.1</code>
+        <p>若模拟器的值是 235，则对应 0x00EB。若返回 Illegal Data Address，核对手册中的起始地址和范围。</p>
+      </li></ol>
+      <aside>常见五位参考编号 40001 对应保持寄存器的协议地址 0。不要在命令末尾追加数值，mbpoll 会将其视为写入数据。</aside>
+    </article><article>
+      <h3>离线读报文</h3>
+      <p>只需 Python 3，不连设备。用一条完整的示例 RTU 读响应演示字段位置，不校验 CRC。</p>
+      <ol><li>
+        <strong>检查站号、功能码和字节数</strong>
+        <code>python3 -c &#39;p = bytes.fromhex(&quot;01 03 02 00 EB F8 0B&quot;); print(list(p[:3]))&#39;</code>
+        <p>输出 [1, 3, 2]：站号 1，功能码 03，接下来有 2 个数据字节，即一个寄存器。</p>
+      </li><li>
+        <strong>从数据区取出一个值</strong>
+        <code>python3 -c &#39;p = bytes.fromhex(&quot;01 03 02 00 EB F8 0B&quot;); print(int.from_bytes(p[3:5], &quot;big&quot;))&#39;</code>
+        <p>00 EB 按大端无符号数读得 235。仅当手册定义单位为 0.1 ℃ 时才表示 23.5 ℃。末尾两个字节是 CRC，不属于测量值。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="system-inspector">
+      <small>系统工具</small>
+      <h2>系统中心</h2>
+      <p>核对网卡、IP、网关和 DNS，或查看系统资源。以下查询不会更改网络配置。</p>
+      <article>
+      <h3>网卡与 IPv4</h3>
+      <p>需要 iproute2。最后一步适用于由 NetworkManager 管理网络的系统。</p>
+      <ol><li>
+        <strong>看接口名称、状态和 MAC 地址</strong>
+        <code>ip -br link</code>
+        <p>每行一个接口。lo 是本机回环，列表可能包含虚拟接口，不能直接当成物理网卡数量。</p>
+      </li><li>
+        <strong>查 IPv4 地址和掩码</strong>
+        <code>ip -br -4 addr</code>
+        <p>例如 192.168.1.20/24 中，斜杠前是 IP，/24 对应子网掩码 255.255.255.0。</p>
+      </li><li>
+        <strong>查默认网关</strong>
+        <code>ip -4 route show default</code>
+        <p>via 后面是下一跳网关，dev 后面是出口网卡。仅用于设备直连的网卡可以没有默认网关。</p>
+      </li><li>
+        <strong>按接口查看 DNS</strong>
+        <code>nmcli -f GENERAL.DEVICE,IP4.DNS device show</code>
+        <p>先找到对应的接口名，再看 IP4.DNS。若系统没有 nmcli，可查看 /etc/resolv.conf；里面可能只有本地代理地址。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>系统与资源</h3>
+      <p>常见 Linux 发行版，使用系统自带工具及 util-linux、procps。</p>
+      <ol><li>
+        <strong>确认发行版与版本</strong>
+        <code>cat /etc/os-release</code>
+        <p>先看 PRETTY_NAME。选择对应的软件包时，再核对 ID 和 VERSION_ID。</p>
+      </li><li>
+        <strong>查 CPU 与架构</strong>
+        <code>lscpu</code>
+        <p>看 Architecture 和 CPU(s)。x86_64 与 aarch64 是不同架构；逻辑 CPU 数不一定等于物理核心数。</p>
+      </li><li>
+        <strong>查剩余内存</strong>
+        <code>free -h</code>
+        <p>看 Mem 行的 available，比只看 free 更能反映可供新程序使用的内存。</p>
+      </li><li>
+        <strong>查当前目录所在磁盘的可用空间</strong>
+        <code>df -h .</code>
+        <p>Avail 是可用空间，Use% 是已用比例。把点换成其他路径即可检查对应文件系统。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="long-screenshot">
+      <small>系统工具</small>
+      <h2>长截图</h2>
+      <p>网页可以直接截取整页。其他窗口可分段截图后拼接，Linux 没有适用于所有桌面的统一滚动截图命令。</p>
+      <article>
+      <h3>分段拼接</h3>
+      <p>需要 ImageMagick 7。用桌面截图工具截取同宽、不重复的上下两段，保存为 01.png 和 02.png，在图片目录执行。</p>
+      <ol><li>
+        <strong>检查两张图的像素尺寸</strong>
+        <code>magick identify 01.png 02.png</code>
+        <p>例如 1200x800 和 1200x600，前面的宽度应相同。先裁掉重复的标题栏和重叠区域。</p>
+      </li><li>
+        <strong>从上到下拼成长图</strong>
+        <code>out=$(mktemp -d ./capture.XXXXXX) &amp;&amp; magick 01.png 02.png -append &quot;$out/long.png&quot; &amp;&amp; echo &quot;$out/long.png&quot;</code>
+        <p>终端会打印新图片的路径，原图不变。示例结果为 1200x1400。更多图片按顺序加在 -append 前。</p>
+      </li></ol>
+      <aside>只截网页时，在 Firefox 普通网页按 Ctrl+Shift+S，选择“保存完整页面”并下载。内部滚动区域可能只保留可见内容。</aside>
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="port-manager">
+      <small>系统工具</small>
+      <h2>端口管理</h2>
+      <p>程序提示端口被占用？先按协议查本地端口，再用进程号确认是谁在用。</p>
+      <article>
+      <h3>TCP 监听</h3>
+      <p>需要 iproute2 的 ss 和 procps 的 ps。把 8080 换成服务使用的本地端口。</p>
+      <ol><li>
+        <strong>查 8080 是否正在监听</strong>
+        <code>ss -ltnp &#39;sport = :8080&#39;</code>
+        <p>看 LISTEN 行的本地地址和 pid=。只有表头表示当前未查到这个监听端口，不代表一定能绑定成功。</p>
+      </li><li>
+        <strong>按 PID 确认进程</strong>
+        <code>ps -p 1234 -o pid,user,comm</code>
+        <p>把 1234 换成上一步的 pid。三列依次是进程号、所属用户、程序名。不要把端口号当作进程号。</p>
+      </li><li>
+        <strong>忘了端口？列出所有 TCP 监听</strong>
+        <code>ss -ltnp</code>
+        <p>127.0.0.1 仅限本机；0.0.0.0 表示绑定所有本地 IPv4 地址，不代表防火墙已放行。</p>
+      </li></ol>
+      <aside>看得到端口却没有进程名，可能是权限限制。以上命令只查看当前网络命名空间，不会结束进程。</aside>
+    </article><article>
+      <h3>UDP 占用</h3>
+      <p>需要 ss。用本机接收数据的端口替换 9000，而不是对方的发送端口。</p>
+      <ol><li>
+        <strong>列出等待接收的 UDP 端口</strong>
+        <code>ss -lunp</code>
+        <p>UDP 不像 TCP 那样建立连接。常见的 UNCONN 表示未指定固定对端，并不表示故障。</p>
+      </li><li>
+        <strong>查本地 9000，包括已指定对端的 UDP</strong>
+        <code>ss -uanp &#39;sport = :9000&#39;</code>
+        <p>看 Local Address:Port 和 pid=。可能有多个程序共用端口；有记录也不能证明已经收到数据。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>TCP 已连接</h3>
+      <p>需要 ss。以 9000 为例：服务端看本地端口，客户端看对端端口。</p>
+      <ol><li>
+        <strong>服务端：哪些客户端连到了本机？</strong>
+        <code>ss -tnp state established &#39;sport = :9000&#39;</code>
+        <p>每一行对应一条已建立的连接，Peer Address:Port 是对方的地址和端口。只有监听、还没有客户端时，这里不会列出连接。</p>
+      </li><li>
+        <strong>客户端：本机是否已连到对方的服务？</strong>
+        <code>ss -tnp state established &#39;dport = :9000&#39;</code>
+        <p>核对对端 IP 是否是目标设备。客户端的本地端口通常是系统临时分配的，不必也是 9000。已连接不代表应用已返回正确数据。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="software-uninstaller">
+      <small>系统工具</small>
+      <h2>软件卸载</h2>
+      <p>先确认安装来源，再预演移除会影响哪些软件包。示例不实际卸载，也不清理用户文件。</p>
+      <article>
+      <h3>判断安装来源</h3>
+      <p>以 nano 文本编辑器为例。程序命令名和软件包名有时不同。</p>
+      <ol><li>
+        <strong>确认系统使用的包管理工具</strong>
+        <code>command -v apt-get rpm dnf snap flatpak</code>
+        <p>有路径的工具才可用。Debian、Ubuntu 常用 APT；Fedora、RHEL 常用 RPM。多种工具可能同时存在。</p>
+      </li><li>
+        <strong>定位可执行文件</strong>
+        <code>command -v nano</code>
+        <p>例如 /usr/bin/nano。用实际路径在对应的标签里查归属；无输出只说明当前环境找不到此命令。</p>
+      </li></ol>
+      <aside>Snap、Flatpak 或手动解压的软件不一定在系统软件包数据库中，不要直接删除程序目录。</aside>
+    </article><article>
+      <h3>Debian / Ubuntu</h3>
+      <p>需要 dpkg-query、apt-get。替换实际路径和包名，保留 -s 模拟选项。</p>
+      <ol><li>
+        <strong>查路径属于哪个软件包</strong>
+        <code>dpkg-query -S /usr/bin/nano</code>
+        <p>冒号前通常是软件包名。查无结果时应先确认路径和安装来源。</p>
+      </li><li>
+        <strong>预演移除，不实际执行</strong>
+        <code>apt-get -s remove nano</code>
+        <p>查看 Remv 行，检查是否会连带移除其他程序。模拟结果受当前权限和软件包状态影响。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>Fedora / RHEL</h3>
+      <p>需要 rpm。替换实际路径和包名，保留 --test 模拟选项。</p>
+      <ol><li>
+        <strong>查文件归属</strong>
+        <code>rpm -qf /usr/bin/nano</code>
+        <p>结果通常包含包名、版本和架构。示例的包名是 nano。</p>
+      </li><li>
+        <strong>预演移除，核对依赖</strong>
+        <code>rpm --test -e nano</code>
+        <p>若出现 Failed dependencies，说明其他软件依赖此包。无报错也不代表已经卸载；权限不足时请联系管理员。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="coordinates">
+      <small>系统工具</small>
+      <h2>定位与坐标转换</h2>
+      <p>有接收机时可读取本机定位；没有设备也可以用示例坐标练习 WGS 84 换算。</p>
+      <article>
+      <h3>读取定位</h3>
+      <p>本机已连接 GNSS 接收机，且 gpsd 已配置并运行。需要 gpspipe 和 jq。</p>
+      <ol><li>
+        <strong>确认能收到接收机数据</strong>
+        <code>gpspipe -w -n 10</code>
+        <p>最多读取 10 条 JSON 消息。找 class 为 TPV 的定位记录。若一直等待可按 Ctrl+C 退出。</p>
+      </li><li>
+        <strong>只看有效定位的时间和坐标</strong>
+        <code>gpspipe -w -n 30 | jq &#39;select(.class == &quot;TPV&quot; and .mode &gt;= 2 and .lat != null and .lon != null) | {time,lat,lon,altHAE}&#39;</code>
+        <p>lat 是纬度，lon 是经度。altHAE 是椭球高（米），null 不是零。没有输出时检查卫星信号和设备状态。</p>
+      </li></ol>
+      <aside>这些指令读取本机 gpsd，不根据 IP 地址推算位置。分享终端输出前请遮盖真实位置。</aside>
+    </article><article>
+      <h3>地心坐标 ECEF</h3>
+      <p>需要 GeographicLib 的 CartConvert。输入顺序是纬度、经度（度）、椭球高（米），不是海拔。</p>
+      <ol><li>
+        <strong>大地坐标转地心坐标</strong>
+        <code>echo &#39;0 0 0&#39; | CartConvert</code>
+        <p>示例在赤道与本初子午线交点。输出 X、Y、Z 约为 6378137、0、0，单位为米。</p>
+      </li><li>
+        <strong>反算纬度、经度和椭球高</strong>
+        <code>echo &#39;6378137 0 0&#39; | CartConvert -r</code>
+        <p>结果应接近 0、0、0。用自己的 X、Y、Z 替换示例即可反查。</p>
+      </li></ol>
+
+    </article><article>
+      <h3>东北天 ENU</h3>
+      <p>需要 CartConvert。-l 后是固定参考点：北纬 30°、东经 120°、椭球高 10 米。</p>
+      <ol><li>
+        <strong>看目标相对参考点偏了多少</strong>
+        <code>echo &#39;30 120 15&#39; | CartConvert -l 30 120 10</code>
+        <p>输出依次是东、北、天（米）。示例只升高 5 米，结果约为 0、0、5。</p>
+      </li><li>
+        <strong>反算偏移后的地理位置</strong>
+        <code>echo &#39;0 0 5&#39; | CartConvert -r -l 30 120 10</code>
+        <p>结果应接近 30、120、15。正反算必须使用同一个参考点。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section><section id="image-toolbox">
+      <small>文件处理</small>
+      <h2>图片转换器</h2>
+      <p>在本地调整图片尺寸、方向和格式。每次导出都新建一个随机命名的子目录，保留原图。</p>
+      <article>
+      <h3>缩放与转换</h3>
+      <p>需要 ImageMagick 7 和可写的图片目录。把 photo.jpg 换成自己的单张图片路径，带空格的路径用双引号包住。</p>
+      <ol><li>
+        <strong>查看格式和尺寸</strong>
+        <code>magick identify photo.jpg</code>
+        <p>输出里的 JPEG、PNG 等是图片格式，类似 1920x1080 的数字是宽和高，单位为像素。</p>
+      </li><li>
+        <strong>按比例缩小并保存为 PNG</strong>
+        <code>out=$(mktemp -d ./image.XXXXXX) &amp;&amp; magick photo.jpg -auto-orient -resize &#39;1280x1280&gt;&#39; &quot;$out/small.png&quot; &amp;&amp; echo &quot;$out/small.png&quot;</code>
+        <p>最长边不超过 1280 像素，小图不放大。保留尺寸参数外的引号，避免终端把 &gt; 当成重定向。</p>
+      </li><li>
+        <strong>转成 WebP</strong>
+        <code>out=$(mktemp -d ./image.XXXXXX) &amp;&amp; magick photo.jpg -auto-orient -quality 85 &quot;$out/photo.webp&quot; &amp;&amp; echo &quot;$out/photo.webp&quot;</code>
+        <p>85 是输出质量参数，不是压缩百分比。若报缺少编码器，请检查本机 ImageMagick 是否支持 WebP。</p>
+      </li><li>
+        <strong>顺时针旋转 90°</strong>
+        <code>out=$(mktemp -d ./image.XXXXXX) &amp;&amp; magick photo.jpg -auto-orient -rotate 90 &quot;$out/turned.png&quot; &amp;&amp; echo &quot;$out/turned.png&quot;</code>
+        <p>打开终端打印的路径核对方向。把 -rotate 90 换成 -flop 可左右镜像，换成 -flip 可上下翻转。</p>
+      </li></ol>
+
+    </article>
+      <footer><a href="#index">返回目录 ↑</a></footer>
+    </section>
+  </main>
+</body>
+</html>

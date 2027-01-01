@@ -3,6 +3,7 @@ import { requestDatabaseClose, requestDatabaseExecute, requestDatabasePick, requ
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { DatabaseObject, DatabaseOverview, DatabaseQueryResult } from '../types';
 import type { ToolDefinition } from './catalog';
+import { LinuxClassroom } from './Classroom';
 import { ToolWorkspaceHeader } from '../../../shared/tool-workspace/ToolWorkspaceHeader';
 import { ToolAsk } from '../assistant/ToolAsk';
 import { DatabaseSqlEditor } from './DatabaseSqlEditor';
@@ -195,6 +196,7 @@ export function DatabaseStudio({ tool, onBack }: { tool: ToolDefinition; onBack(
 
   return <section className={styles.databaseStudio}>
     <ToolWorkspaceHeader title={tool.name} onBack={onBack}>
+      <LinuxClassroom toolId={tool.id} />
       <ToolAsk sources={[
         { label: '引用选中 SQL', disabled: !overview || busy || tab !== 'query' || !sql, getText: selectedSql },
         { label: '引用对象定义', disabled: busy || !selected?.sql, getText: () => selected?.sql ?? '' },
