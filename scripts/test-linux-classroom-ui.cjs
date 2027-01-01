@@ -34,7 +34,19 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
     await cards.first().waitFor();
     const names = await cards.getByRole('heading').allTextContents();
     assert.equal(names.length, 17);
-    const commands = [];
+    const commands = [], examples = new Map();
+    function expectSource(name, text) {
+      assert.match(name, /^[a-z]+\.c$/);
+      const original = fs.readFileSync(path.resolve(__dirname, '../frontend/src/toolbox/linux/examples', name), 'utf8');
+      assert.equal(text.replace(/\r\n/g, '\n'), original.replace(/\r\n/g, '\n'), name);
+    }
+    async function verifyDownload(tab, name, scope) {
+      const pending = tab.waitForEvent('download');
+      await scope.locator('a[download="' + name + '"]').click();
+      const file = await pending;
+      assert.equal(file.suggestedFilename(), name);
+      expectSource(name, fs.readFileSync(await file.path(), 'utf8'));
+    }
     let file, topics = 0;
     const draft = 'LOCAL_ONLY_MUST_NOT_EXPORT';
     for (const name of names) {
@@ -76,7 +88,7 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
         assert.equal(codes.length, await button('复制命令', guide).count());
         commands.push(...codes);
         assert.ok(await guide.evaluate(el => el.scrollWidth <= el.clientWidth + 1), name);
-        if (codes[0].includes('IP_ADD_MEMBERSHIP')) {
+        if (codes[0].includes('ip-add-membership')) {
           await page.setViewportSize({ width: 760, height: 560 });
           await button('复制命令', guide).first().click();
           assert.equal(await page.evaluate(() => window.__deviceFixture.clipboard.at(-1)), codes[0]);
@@ -84,6 +96,41 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
           await page.screenshot({ path: path.join(out, 'multicast-small.png') });
           await page.setViewportSize({ width: 1280, height: 762 });
         }
+      }
+      const cButton = button('C 语言', dialog);
+      if (await cButton.count()) {
+        await cButton.click();
+        const cGroup = guide.getByRole('group', { name: 'C 语言示例' });
+        if (name === '网络调试助手') {
+          assert.equal(await cGroup.locator('[aria-pressed=true]').innerText(), 'UDP 组播');
+        }
+        const cTabs = await cGroup.getByRole('button').all();
+        for (const tab of cTabs.length ? cTabs : [null]) {
+          if (tab) await tab.click();
+          const code = guide.locator('code[data-filename]');
+          const filename = await code.getAttribute('data-filename');
+          const source = await code.textContent();
+          expectSource(filename, source);
+          assert.ok(!examples.has(filename));
+          examples.set(filename, source);
+          const steps = await guide.locator('ol code').allTextContents();
+          assert.equal(steps[0], 'cc -std=c11 -Wall -Wextra -O2 ' + filename + ' -o ' + filename.slice(0, -2));
+          assert.ok(steps.length > 1 && steps[1].startsWith('./' + filename.slice(0, -2)));
+          commands.push(...steps);
+          await button('复制源码', guide).click();
+          assert.equal(await page.evaluate(() => window.__deviceFixture.clipboard.at(-1)), source);
+          await verifyDownload(page, filename, guide);
+          if (filename === 'packet.c' || filename === 'multicast.c') {
+            if (filename === 'multicast.c') await page.setViewportSize({ width: 760, height: 560 });
+            await page.screenshot({ path: path.join(out, filename + '.png') });
+            await button('展开全部源码', guide).click();
+            assert.ok(await code.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+            assert.ok(await guide.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            await button('收起源码', guide).click();
+            await page.setViewportSize({ width: 1280, height: 762 });
+          }
+        }
+        await button('Linux 命令', dialog).click();
       }
       if (name === '网络调试助手') {
         const pending = page.waitForEvent('download');
@@ -102,18 +149,25 @@ const { addFixture } = require('./test-device-debuggers-ui.cjs');
       if (name === '网络调试助手') assert.equal(await page.getByLabel('报文内容', { exact: true }).inputValue(), draft);
       await button('← 返回工具列表').click();
     }
-    assert.ok(!fs.readFileSync(file, 'utf8').includes(draft));
+    const html = fs.readFileSync(file, 'utf8');
+    assert.ok(!html.includes(draft));
+    assert.doesNotMatch(html, /python/i);
+    assert.equal(examples.size, 10);
     const offline = await browser.newContext({ offline: true, javaScriptEnabled: false, viewport: { width: 640, height: 700 } });
     const reference = await offline.newPage();
     await reference.goto(pathToFileURL(file).href);
-    assert.equal(await reference.locator('script, [src], link, a:not([href^="#"])').count(), 0);
+    assert.equal(await reference.locator('script, [src], link, a:not([href^="#"]):not([download][href^="data:text/plain;charset=utf-8,"])').count(), 0);
     assert.deepEqual((await reference.locator('section h2').allTextContents()).sort(), names.sort());
-    assert.deepEqual((await reference.locator('code').allTextContents()).sort(), commands.sort());
-    assert.equal(await reference.locator('article').count(), topics);
+    assert.deepEqual((await reference.locator('ol code').allTextContents()).sort(), commands.sort());
+    assert.equal(await reference.locator('article').count(), topics + examples.size);
+    for (const [name, source] of examples) {
+      assert.equal(await reference.locator('code[data-filename="' + name + '"]').textContent(), source);
+      await verifyDownload(reference, name, reference);
+    }
     await reference.getByRole('link', { name: '端口管理' }).click();
     assert.ok(reference.url().endsWith('#port-manager'));
     assert.deepEqual(errors, []);
-    console.log('PASS:', names.length, 'tools,', topics, 'topics,', commands.length, 'commands, local HTML roundtrip, copy, drafts, demo pause and focus.');
+    console.log('PASS:', names.length, 'tools,', topics, 'topics,', examples.size, 'C downloads,', commands.length, 'commands, local HTML roundtrip, copy, drafts, demo pause and focus.');
   } finally {
     await browser.close();
   }

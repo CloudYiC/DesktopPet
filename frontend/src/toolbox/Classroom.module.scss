@@ -147,12 +147,48 @@ button.launch.launch {
   span { grid-column: 1 / -1; color: p.$tx; }
   span:empty { display: none; }
 }
+.source {
+  margin-top: 14px;
+  border: 1px solid p.$line;
+  border-radius: 10px;
+  overflow: hidden;
+  background: p.$surface;
+  .sourceBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 6px 12px;
+    strong { margin-right: auto; font: 600 .9rem/1.4 Consolas, monospace; }
+    a { color: p.$deep; font-size: .8125rem; text-underline-offset: 3px; }
+    span:not(:empty) { width: 100%; color: p.$amber; }
+    span:empty { display: none; }
+  }
+  code {
+    display: block;
+    max-height: clamp(130px, 24vh, 250px);
+    overflow: auto;
+    padding: 12px 16px;
+    background: p.$console;
+    color: p.$console-text;
+    font: .875rem/1.6 Consolas, monospace;
+    white-space: pre-wrap;
+    user-select: text;
+    &[data-expanded=true] { max-height: none; }
+  }
+  > button { width: 100%; background: transparent; border: none; border-radius: 0; }
+}
 @media (max-width: 610px), (max-height: 560px) {
   .heading { padding: 6px 10px; gap: 6px; }
   .guide { padding: 12px; }
   .heading .switcher button { padding-inline: 6px; }
 }
-@media (max-width: 610px) { .heading .tool { display: none; } }
+@media (max-width: 700px) { .heading .tool { display: none; } }
+@media (max-width: 510px) {
+  .heading { flex-wrap: wrap; }
+  .heading .switcher { order: 1; width: 100%; button { flex: 1; white-space: nowrap; } }
+  .heading .switcher + .close { margin-left: auto; }
+}
 @media (max-width: 430px) {
   .heading h2 svg { display: none; }
   .heading h2 { font-size: .95rem; }

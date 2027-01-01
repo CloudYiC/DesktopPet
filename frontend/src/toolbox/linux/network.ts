@@ -1,11 +1,16 @@
 import type { LinuxLesson } from './model';
+import { networkExamples, serialExamples } from './ioExamples';
+import modbusSource from './examples/modbus.c?raw';
+import packetSource from './examples/packet.c?raw';
 
 export const networkLessons: Record<string, LinuxLesson> = {
   'network-debugger': {
+    cExamples: networkExamples,
     summary: '在同一台 Linux 电脑上开两个终端，一边接收，另一边发送。127.0.0.1 只指本机。各练习独立进行，用 Ctrl+C 结束等待。',
     topics: [
       {
         title: 'TCP 客户端',
+        exampleFile: 'tcp.c',
         requirement: '需要 OpenBSD 版 nc（netcat-openbsd）。先让终端 1 模拟设备，再让终端 2 主动连接。',
         steps: [
           {
@@ -23,6 +28,7 @@ export const networkLessons: Record<string, LinuxLesson> = {
       },
       {
         title: 'TCP 服务端',
+        exampleFile: 'tcp.c',
         requirement: '需要 OpenBSD 版 nc 和 iproute2 的 ss。这次让设备先上报，本机只接收。',
         steps: [
           {
@@ -44,6 +50,7 @@ export const networkLessons: Record<string, LinuxLesson> = {
       },
       {
         title: 'UDP',
+        exampleFile: 'udp.c',
         requirement: '需要 OpenBSD 版 nc 和 iproute2。先试单播，再查看网卡的广播地址，不向局域网发送。',
         steps: [
           {
@@ -65,17 +72,13 @@ export const networkLessons: Record<string, LinuxLesson> = {
       },
       {
         title: 'UDP 组播',
-        requirement: '需要 Python 3 和 iproute2。仅在 Linux 回环接口 lo 上演练，使用组地址 239.10.10.10、端口 24576。',
+        exampleFile: 'multicast.c',
+        requirement: '需要 socat 和 iproute2。仅在 Linux 回环接口 lo 上演练，使用组地址 239.10.10.10、端口 24576。',
         steps: [
           {
             title: '终端 1 · 绑定端口并在 lo 加组',
-            command: `python3 -c 'import socket as s
-g = "239.10.10.10"
-r = s.socket(s.AF_INET, s.SOCK_DGRAM)
-r.bind((g, 24576))
-r.setsockopt(s.IPPROTO_IP, s.IP_ADD_MEMBERSHIP, s.inet_aton(g) + s.inet_aton("127.0.0.1"))
-print(r.recvfrom(1024))'`,
-            hint: '整段复制。程序加组后等待一条消息，收到后退出并自动退组。',
+            command: 'socat -u UDP4-RECV:24576,bind=239.10.10.10,ip-add-membership=239.10.10.10:127.0.0.1,range=127.0.0.1/32 -',
+            hint: '保留终端 1 等待消息。ip-add-membership 指定加组的接口，range 仅接收本机 127.0.0.1 发来的数据。',
           },
           {
             title: '终端 2 · 检查加组结果',
@@ -84,18 +87,15 @@ print(r.recvfrom(1024))'`,
           },
           {
             title: '终端 2 · 通过 lo 发一条消息',
-            command: `python3 -c 'import socket as s
-w = s.socket(s.AF_INET, s.SOCK_DGRAM)
-w.setsockopt(s.IPPROTO_IP, s.IP_MULTICAST_IF, s.inet_aton("127.0.0.1"))
-w.setsockopt(s.IPPROTO_IP, s.IP_MULTICAST_TTL, 0)
-w.sendto(b"hello group", ("239.10.10.10", 24576))'`,
-            hint: '终端 1 显示 hello group 和来源地址。发送方不必加组。TTL 为 0，仅在本机验证，不能证明其他设备能收到。',
+            command: `printf 'hello group\\n' | socat -u - UDP4-DATAGRAM:239.10.10.10:24576,bind=127.0.0.1,ip-multicast-if=127.0.0.1,ip-multicast-loop=1,ip-multicast-ttl=0`,
+            hint: '终端 1 应显示 hello group，按 Ctrl+C 停止接收并退组。发送方不必加组。TTL 为 0，仅在本机验证，不能证明其他设备能收到。',
           },
         ],
       },
     ],
   },
   'serial-debugger': {
+    cExamples: serialExamples,
     summary: '先确认 Linux 给串口分配的设备名，再核对波特率、数据位、校验和停止位。没有设备也可以练习文本与 HEX 的区别。',
     topics: [
       {
@@ -197,6 +197,25 @@ w.sendto(b"hello group", ("239.10.10.10", 24576))'`,
     ],
   },
   'modbus-debugger': {
+    cExamples: [{
+      title: '校验 RTU 响应，读出保持寄存器',
+      filename: 'modbus.c',
+      source: modbusSource,
+      requirement: '离线解析一帧功能码 03 的正常读响应，每个参数是两位 HEX。程序不打开串口，也不连接模拟器。',
+      steps: [
+        {
+          title: '读取一个寄存器',
+          command: './modbus 01 03 02 00 EB F8 0B',
+          hint: '看到 CRC OK 和 235。数据区 00 EB 高字节在前，末尾校验值 F8 0B 则是低字节在前。',
+        },
+        {
+          title: '读取两个寄存器',
+          command: './modbus 01 03 04 00 EB 01 2C 8A 4A',
+          hint: '数据长度为 4 字节，结果为 235 和 300。下标 0、1 是本次返回的顺序，起始寄存器地址要看请求帧。',
+        },
+      ],
+      note: '若报 CRC mismatch，先检查是否复制完整。不要带上日志时间、方向标记，也不要混入 Modbus TCP 报文。',
+    }],
     summary: '把手册上的寄存器编号换成协议地址，再按寄存器类型读取。以下例子只读，不写设备。',
     topics: [
       {
@@ -223,16 +242,16 @@ w.sendto(b"hello group", ("239.10.10.10", 24576))'`,
       },
       {
         title: '离线读报文',
-        requirement: '只需 Python 3，不连设备。用一条完整的示例 RTU 读响应演示字段位置，不校验 CRC。',
+        requirement: '需要 xxd 和支持 --endian 的 GNU od。用一条完整的 RTU 读响应演示字段位置，不连设备；要校验 CRC 可看 C 示例。',
         steps: [
           {
             title: '检查站号、功能码和字节数',
-            command: `python3 -c 'p = bytes.fromhex("01 03 02 00 EB F8 0B"); print(list(p[:3]))'`,
-            hint: '输出 [1, 3, 2]：站号 1，功能码 03，接下来有 2 个数据字节，即一个寄存器。',
+            command: `printf '%s' '01 03 02 00 EB F8 0B' | xxd -r -p | od -An -tu1 -N 3`,
+            hint: '输出 1 3 2：站号 1，功能码 03，接下来有 2 个数据字节，即一个寄存器。',
           },
           {
             title: '从数据区取出一个值',
-            command: `python3 -c 'p = bytes.fromhex("01 03 02 00 EB F8 0B"); print(int.from_bytes(p[3:5], "big"))'`,
+            command: `printf '%s' '01 03 02 00 EB F8 0B' | xxd -r -p | od -An -j 3 -N 2 -tu2 --endian=big`,
             hint: '00 EB 按大端无符号数读得 235。仅当手册定义单位为 0.1 ℃ 时才表示 23.5 ℃。末尾两个字节是 CRC，不属于测量值。',
           },
         ],
@@ -240,32 +259,56 @@ w.sendto(b"hello group", ("239.10.10.10", 24576))'`,
     ],
   },
   'packet-inspector': {
+    cExamples: [{
+      title: '从串口 HEX 读出整数、单精度和双精度',
+      filename: 'packet.c',
+      source: packetSource,
+      requirement: '适用于常见 Linux 平台（IEEE 754，浮点与整数字节序一致）。把单个字段按原顺序传入，每个字节写两位 HEX，以空格分隔。',
+      steps: [
+        {
+          title: '两字节 · 比较无符号整数',
+          command: './packet B9 05',
+          hint: '小端值为 1465，大端值为 47365。取哪个值由手册决定。',
+        },
+        {
+          title: '四字节 · 小端 float',
+          command: './packet 00 00 C0 3F',
+          hint: '得到 1.5。程序把字节拼成位模式再用 memcpy 复制，不会把整数的值强转成浮点数。',
+        },
+        {
+          title: '八字节 · 小端 double',
+          command: './packet 53 E1 45 80 54 8D 70 40',
+          hint: '得到约 264.83313。切换到其他报文时，先核对字段偏移、类型、字节序和单位。',
+        },
+      ],
+      note: '示例按参数个数选择演示类型，不能从长度自动判断协议字段的含义。',
+    }],
     summary: '按手册确认起点、偏移、长度、字节序和类型。同一组字节按不同规则会得出不同的值。',
     topics: [
       {
         title: '按字段解码',
-        requirement: '需要 Python 3。用串口日志里的连续 HEX 字节替换双引号内的示例，不含时间、偏移或 ASCII 列。',
+        requirement: '需要 xxd 和支持 --endian 的 GNU od。把第二组单引号里的 HEX 换成一个完整字段，每字节写两位，不带时间或 ASCII 列。',
         steps: [
           {
             title: '读两字节无符号整数',
-            command: `python3 -c 'b = bytes.fromhex("B9 05"); print(int.from_bytes(b, "little"), int.from_bytes(b, "big"))'`,
-            hint: '先显示小端 1465，再显示大端 47365。字节顺序看协议规定，不能根据数值大小猜测。',
+            command: `printf '%s' 'B9 05' | xxd -r -p | od -An -tu2 --endian=little`,
+            hint: 'xxd 把 HEX 还原为字节，od 按小端读取，得到 1465。改为 --endian=big 则得到 47365。',
           },
           {
             title: '读四字节单精度浮点数',
-            command: `python3 -c 'import struct; print(struct.unpack("<f", bytes.fromhex("00 00 C0 3F"))[0])'`,
-            hint: '得到 1.5。< 表示小端，f 表示 4 字节浮点数。若手册规定大端，改为 >f。',
+            command: `printf '%s' '00 00 C0 3F' | xxd -r -p | od -An -tf4 --endian=little`,
+            hint: '得到 1.5。f4 表示每 4 字节解读为一个浮点数。若手册规定大端，改为 --endian=big。',
           },
           {
             title: '读八字节双精度浮点数',
-            command: `python3 -c 'import struct; print(struct.unpack("<d", bytes.fromhex("53 E1 45 80 54 8D 70 40"))[0])'`,
+            command: `printf '%s' '53 E1 45 80 54 8D 70 40' | xxd -r -p | od -An -tf8 --endian=little`,
             hint: '得到约 264.83313。只有手册确认这 8 字节是以度为单位的小端双精度航向字段，才能读作 264.83313°。',
           },
         ],
       },
       {
         title: '定位字节偏移',
-        requirement: '需要 GNU od 和 Python 3。frame.bin 是从帧头开始的原始二进制文件，不是写着十六进制字符的文本。',
+        requirement: '需要支持 --endian 的 GNU od。frame.bin 是从帧头开始的原始二进制文件，不是写着十六进制字符的文本。',
         steps: [
           {
             title: '按十六进制偏移预览前 64 字节',
@@ -279,8 +322,8 @@ w.sendto(b"hello group", ("239.10.10.10", 24576))'`,
           },
           {
             title: '直接从相同位置读小端整数',
-            command: `python3 -c 'import struct; print(struct.unpack_from("<H", open("frame.bin","rb").read(6), 4)[0])'`,
-            hint: 'H 表示两字节无符号整数。若报缓冲区不足，先检查是否少了帧头或只拿到半帧。',
+            command: 'od -An -j 4 -N 2 -tu2 --endian=little frame.bin',
+            hint: '上一步须看到完整的两个字节，再按 u2 读两字节无符号整数。od 对不足一个数的末尾可能补零，先确认长度再判断结果。',
           },
         ],
       },

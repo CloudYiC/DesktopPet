@@ -4,7 +4,7 @@
 
 ## 当前功能
 
-- 当前桌面版本为 **v1.10.0**。每个工具的「[依依课堂](docs/linux-classroom.md)」都有 Linux 命令速查，网络和串口还可切换入门演示。点击「导出全部速查表」，把单个 HTML 文件带到 Linux 上离线查阅，无需安装客户端。
+- 当前桌面版本为 **v1.11.0**。17 个工具的「[依依课堂](docs/linux-classroom.md)」以 Linux 命令为主，网络、串口、报文分析、Modbus、端口、系统、Hex 和 URL 另有 10 份 C11 源码，支持复制、下载及查看编译运行步骤。无需 Python。点击「导出全部速查表」，或下载[单文件 HTML](out/dist/CloudYiAssistant-Linux-Guide-1.11.0.html)，即可在 Linux 上离线查阅并保存源码。
 - 打开「数据处理 → [文本处理](docs/utility-workspaces.md)」，在「JSON 格式化」「文本比较」「Base64」之间切换，各标签页保留自己的输入、设置和结果。直接搜索原工具名也能进入对应标签页。
 - 在「数据处理 → 哈希计算」核对两段配置文本的 SHA-256 或 MD5 摘要。这里只处理输入框中的 UTF-8 文本，不能直接校验安装包等文件。
 - 在「系统工具 → [长截图](docs/long-screenshot.md)」框选需要截取的窗口内容，手动向下滚动完成拼接，按 Enter 预览、复制或另存 PNG。
@@ -198,7 +198,7 @@ Evergreen Standalone Installer（x64）。打包前验证两个微软前置程�
 生成结果位于：
 
 ```text
-out/dist/CloudYiAssistant-Setup-1.10.0.exe
+out/dist/CloudYiAssistant-Setup-1.11.0.exe
 ```
 
 安装包支持 Windows 10/11 x64，并提供：
@@ -223,7 +223,7 @@ out/dist/CloudYiAssistant-Setup-1.10.0.exe
 
 ## 在另一台电脑安装
 
-把单个 `CloudYiAssistant-Setup-1.10.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
+把单个 `CloudYiAssistant-Setup-1.11.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
 按向导安装即可，不需要复制源码、`ui` 文件夹或另外下载运行库。当前个人构建没有购买代码签名
 证书，因此 Windows SmartScreen 可能显示“未知发布者”；确认安装包来自可信来源后，
 可以选择“更多信息”继续运行。正式公开分发前建议为安装包添加 Authenticode 签名。

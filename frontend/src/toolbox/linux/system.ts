@@ -1,11 +1,33 @@
 import type { LinuxLesson } from './model';
+import interfacesSource from './examples/interfaces.c?raw';
+import portsSource from './examples/ports.c?raw';
 
 export const systemLessons: Record<string, LinuxLesson> = {
   'port-manager': {
+    cExamples: [{
+      title: '查询本地 TCP 监听',
+      filename: 'ports.c',
+      source: portsSource,
+      requirement: '需要 Linux 的 /proc/net/tcp 和 /proc/net/tcp6。输入 1～65535 的十进制端口。程序只读取本地表，不连接、不绑定端口。',
+      steps: [
+        {
+          title: '检查一个端口',
+          command: './ports 8080',
+          hint: 'LISTEN 表示当前网络命名空间中有 IPv4 或 IPv6 套接字在该端口监听。incomplete data 表示表缺失、无法访问或读取不完整。',
+        },
+        {
+          title: '用 ss 核对监听地址',
+          command: "ss -ltn 'sport = :8080'",
+          hint: '两步里的端口要一致。程序仅按本地端口匹配；用 iproute2 的 ss 可进一步查看具体地址。两次查询间状态可能改变。',
+        },
+      ],
+      note: '这不是端口可用性测试。未看到监听不代表一定能绑定；有监听也不代表外部可以连接。不查 UDP、进程或容器外的端口。',
+    }],
     summary: '程序提示端口被占用？先按协议查本地端口，再用进程号确认是谁在用。',
     topics: [
       {
         title: 'TCP 监听',
+        exampleFile: 'ports.c',
         requirement: '需要 iproute2 的 ss 和 procps 的 ps。把 8080 换成服务使用的本地端口。',
         steps: [
           {
@@ -61,10 +83,30 @@ export const systemLessons: Record<string, LinuxLesson> = {
     ],
   },
   'system-inspector': {
+    cExamples: [{
+      title: '列出网卡 IPv4 与掩码',
+      filename: 'interfaces.c',
+      source: interfacesSource,
+      requirement: '使用 Linux C 库的 getifaddrs，只读取当前网络命名空间的接口信息，不更改系统配置。',
+      steps: [
+        {
+          title: '查看所有已配置的 IPv4 地址',
+          command: './interfaces',
+          hint: '三列依次为接口名、IPv4 地址和子网掩码。一个接口可能显示多行；没有 IPv4 的接口不会出现。',
+        },
+        {
+          title: '按接口名筛选',
+          command: './interfaces lo',
+          hint: '回环接口 lo 通常显示 127.0.0.1 和 255.0.0.0。把 lo 换成第一列的实际名称即可查其他接口。',
+        },
+      ],
+      note: '输出包含虚拟接口，不能用行数推断物理网卡数。No matching IPv4 address 表示没有匹配的 IPv4 地址，请核对接口名和配置。',
+    }],
     summary: '核对网卡、IP、网关和 DNS，或查看系统资源。以下查询不会更改网络配置。',
     topics: [
       {
         title: '网卡与 IPv4',
+        exampleFile: 'interfaces.c',
         requirement: '需要 iproute2。最后一步适用于由 NetworkManager 管理网络的系统。',
         steps: [
           {

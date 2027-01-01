@@ -1,5 +1,11 @@
 import { TOOL_CATEGORIES, TOOL_DEFINITIONS } from '../catalog';
-import { linuxLessons } from './model';
+import { compileStep, linuxLessons, type Topic, type CExample } from './model';
+
+// A plain-text URL lets the desktop and the script-free USB guide save the
+// same UTF-8 source. It never depends on the clipboard or a remote file.
+export function sourceUrl(example: CExample) {
+  return 'data:text/plain;charset=utf-8,' + encodeURIComponent(example.source);
+}
 
 function escapeHtml(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -27,6 +33,9 @@ const stylesheet = `
   nav div { display: flex; gap: 4px 18px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #e1eaed; }
   nav strong { min-width: 6em; }
   article { border-top: 1px solid #e1eaed; margin-top: 22px; padding-top: 18px; }
+  details { margin: 12px 0; }
+  summary { cursor: pointer; font-weight: 600; color: #086e6a; }
+  h3 + a { display: inline-block; margin: 6px 0; }
   ol { padding-left: 1.6em; }
   li { margin-top: 16px; }
   li::marker { color: #086e6a; font-weight: 700; }
@@ -46,6 +55,24 @@ const stylesheet = `
   }
 `;
 
+function renderTopic(topic: Topic | CExample) {
+  const example = 'source' in topic ? topic : null;
+  const steps = example ? [compileStep(example), ...example.steps] : topic.steps;
+  const source = example ? `<a download="${escapeHtml(example.filename)}" href="${escapeHtml(sourceUrl(example))}">下载 ${escapeHtml(example.filename)}</a>
+      <details><summary>查看完整源码</summary><code data-filename="${escapeHtml(example.filename)}">${escapeHtml(example.source)}</code></details>` : '';
+  return `<article>
+      <h3>${example ? 'C 语言 · ' : ''}${escapeHtml(topic.title)}</h3>
+      ${source}
+      <p>${escapeHtml(topic.requirement)}</p>
+      <ol>${steps.map(step => `<li>
+        <strong>${escapeHtml(step.title)}</strong>
+        <code>${escapeHtml(step.command)}</code>
+        <p>${escapeHtml(step.hint)}</p>
+      </li>`).join('')}</ol>
+      ${topic.note ? `<aside>${escapeHtml(topic.note)}</aside>` : ''}
+    </article>`;
+}
+
 function renderGuide() {
   const groups = TOOL_CATEGORIES.map(category => ({
     label: escapeHtml(category.label),
@@ -57,16 +84,7 @@ function renderGuide() {
 
   const sections = groups.map(({ label, tools }) => tools.map(tool => {
     const lesson = linuxLessons[tool.id];
-    const topics = lesson.topics.map(topic => `<article>
-      <h3>${escapeHtml(topic.title)}</h3>
-      <p>${escapeHtml(topic.requirement)}</p>
-      <ol>${topic.steps.map(step => `<li>
-        <strong>${escapeHtml(step.title)}</strong>
-        <code>${escapeHtml(step.command)}</code>
-        <p>${escapeHtml(step.hint)}</p>
-      </li>`).join('')}</ol>
-      ${topic.note ? `<aside>${escapeHtml(topic.note)}</aside>` : ''}
-    </article>`).join('');
+    const topics = [...lesson.topics, ...lesson.cExamples ?? []].map(renderTopic).join('');
     return `<section id="${escapeHtml(tool.id)}">
       <small>${label}</small>
       <h2>${escapeHtml(tool.name)}</h2>
@@ -81,16 +99,17 @@ function renderGuide() {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Linux 命令速查 · 云依助手</title>
+  <title>Linux 命令与 C 语言示例 · 云依助手</title>
   <style>${stylesheet}</style>
 </head>
 <body>
   <main>
     <header id="index">
       <small>云依助手 · 依依课堂</small>
-      <h1>Linux 命令速查</h1>
+      <h1>Linux 命令与 C 语言示例</h1>
       <p>共 ${TOOL_DEFINITIONS.length} 个工具。点击目录跳转，按 Ctrl+F 搜索命令，按 Ctrl+P 打印。</p>
       <p>本页可离线阅读。请先查看每节的使用条件，按实际环境替换示例参数，再逐条复制到终端。</p>
+      <p>有 C 示例的工具先列命令，随后提供可离线保存的 .c 源码。下载受限时，展开源码并复制到同名文件。</p>
       <nav aria-label="工具目录">${index}</nav>
     </header>
     ${sections}
