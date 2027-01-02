@@ -1,16 +1,13 @@
 #include "Milo/ScrollCapture.h"
+#include "Milo/ScrollCaptureSession.h"
 
 #include <windows.h>
 #include <dwmapi.h>
 
 #include <algorithm>
 #include <atomic>
-#include <cstdint>
 #include <cstdio>
-#include <cstring>
-#include <utility>
-
-#include "cloudyi/scroll_stitch.h"
+#include <memory>
 
 namespace milo {
 namespace {
@@ -19,8 +16,8 @@ constexpr wchar_t kOverlayClass[] = L"CloudYi.ScrollCapture";
 constexpr COLORREF kClear = RGB(255, 0, 255);
 constexpr COLORREF kAccent = RGB(16, 192, 171);
 constexpr int kCancel = 1, kFinish = 2;
-constexpr int kMaxHeight = 32000;
-constexpr std::size_t kMaxPixels = 40000000;
+constexpr int kBarWidth = 484;
+constexpr int kStackHeight = 220;
 std::atomic<bool> cancelled(false);
 
 int Width(const RECT& r) { return r.right - r.left; }
@@ -98,7 +95,8 @@ class Overlay {
   bool Run(ScrollCaptureResult* out, std::string* error);
 
  private:
-  enum class Status { Select, InvalidSize, NeedSpace, Ready, Moving, Retry, Covered };
+  enum class Status { Select, InvalidSize, NeedSpace };
+  using State = ScrollCaptureSession::State;
   static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM w, LPARAM l);
   bool Open();
   void Paint(HWND hwnd);
@@ -106,7 +104,7 @@ class Overlay {
   bool PlaceBar();
   void Begin();
   void Sample(bool final);
-  void Append(const unsigned char* current, int shift, int seam);
+  void Control(POINT hit);
   void Update(Status status) {
     status_ = status;
     InvalidateRect(active_ ? bar_ : mask_, nullptr, FALSE);
@@ -120,18 +118,15 @@ class Overlay {
 
   HWND mask_{}, bar_{}, target_{};
   bool hotCancel_{}, hotFinish_{}, dragging_{}, selected_{}, active_{}, vertical_{};
-  bool cancel_{}, finish_{}, limit_{};
+  bool cancel_{}, finish_{}, undone_{};
   int dpi_{96};
-  RECT desktop_{}, area_{}, finishRect_{}, cancelRect_{};
+  RECT desktop_{}, area_{}, finishRect_{}, cancelRect_{}, pauseRect_{}, undoRect_{};
   POINT origin_{};
   const char* error_{};
   Status status_{Status::Select};
-  ULONGLONG lastMatch_{}, changingSince_{};
-  std::uint32_t observed_{}, evaluated_{};
-  bool evaluatedValid_{};
+  ULONGLONG lastMatch_{}, nextSample_{};
   ScreenRegion region_;
-  ScrollCaptureResult image_;
-  std::vector<unsigned char> previous_;
+  std::unique_ptr<ScrollCaptureSession> session_;
 };
 
 bool Overlay::Open() {
@@ -211,8 +206,7 @@ LRESULT CALLBACK Overlay::WindowProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
       if (hwnd == s->bar_ && GetCapture() == hwnd) {
         ReleaseCapture();
         const POINT hit = {static_cast<short>(LOWORD(l)), static_cast<short>(HIWORD(l))};
-        if (PtInRect(&s->finishRect_, hit)) s->finish_ = true;
-        if (PtInRect(&s->cancelRect_, hit)) s->cancel_ = true;
+        s->Control(hit);
       } else if (s->dragging_) {
         s->Drag();
         s->dragging_ = false;
@@ -227,6 +221,23 @@ LRESULT CALLBACK Overlay::WindowProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
   return DefWindowProcW(hwnd, msg, w, l);
 }
 
+void Overlay::Control(POINT hit) {
+  if (!session_) return;
+  if (PtInRect(&finishRect_, hit)) { finish_ = true; return; }
+  if (PtInRect(&cancelRect_, hit)) { cancel_ = true; return; }
+  if (PtInRect(&pauseRect_, hit)) {
+    session_->TogglePause();
+    undone_ = false;
+  } else if (PtInRect(&undoRect_, hit) && session_->Undo()) {
+    undone_ = true;
+  } else {
+    return;
+  }
+  lastMatch_ = GetTickCount64();
+  nextSample_ = 0;
+  InvalidateRect(bar_, nullptr, FALSE);
+}
+
 void Overlay::Paint(HWND hwnd) {
   PAINTSTRUCT ps = {};
   HDC dc = BeginPaint(hwnd, &ps);
@@ -239,7 +250,7 @@ void Overlay::Paint(HWND hwnd) {
   const COLORREF ink = RGB(248, 251, 255);
   const COLORREF dark = RGB(17, 34, 49);
   wchar_t line[128] = {};
-  if (hwnd == bar_) {
+  if (hwnd == bar_ && session_) {
     Fill(dc, r, dark);
     const int pad = Px(6);
     RECT label = {pad, pad, r.right - pad, r.bottom - pad};
@@ -247,22 +258,35 @@ void Overlay::Paint(HWND hwnd) {
       cancelRect_ = RECT{pad, r.bottom - pad - Px(32), r.right - pad, r.bottom - pad};
       finishRect_ = cancelRect_;
       OffsetRect(&finishRect_, 0, -Px(38));
-      label.bottom = finishRect_.top - pad;
+      undoRect_ = finishRect_;
+      OffsetRect(&undoRect_, 0, -Px(38));
+      pauseRect_ = undoRect_;
+      OffsetRect(&pauseRect_, 0, -Px(38));
+      label.bottom = pauseRect_.top - pad;
     } else {
-      cancelRect_ = RECT{r.right - pad - Px(88), pad, r.right - pad, r.bottom - pad};
-      finishRect_ = RECT{cancelRect_.left - pad - Px(98), pad, cancelRect_.left - pad, r.bottom - pad};
-      label.right = finishRect_.left - pad;
+      cancelRect_ = RECT{r.right - pad - Px(76), pad, r.right - pad, r.bottom - pad};
+      finishRect_ = RECT{cancelRect_.left - pad - Px(90), pad, cancelRect_.left - pad, r.bottom - pad};
+      undoRect_ = RECT{finishRect_.left - pad - Px(60), pad, finishRect_.left - pad, r.bottom - pad};
+      pauseRect_ = RECT{undoRect_.left - pad - Px(60), pad, undoRect_.left - pad, r.bottom - pad};
+      label.right = pauseRect_.left - pad;
     }
-    const wchar_t* hint = status_ == Status::Retry ? L"未接上 · 向上回滚" :
-        status_ == Status::Covered ? L"请回到原窗口" :
-        status_ == Status::Moving ? L"正在滚动…" : L"向下慢滚";
-    swprintf_s(line, L"%d 段 · 高 %d px", std::max(1, image_.frames), image_.height);
+    const State status = session_->Status();
+    const bool paused = session_->Paused();
+    const wchar_t* hint = undone_ ? L"已撤销 · 暂停中" :
+        paused ? L"已暂停" : status == State::Retry ? L"未接上 · 向上回滚" :
+        status == State::Covered ? L"请回到原窗口" : L"向下滚动";
+    const ScrollCaptureResult& image = session_->Image();
+    swprintf_s(line, L"%d 段 · %d px", image.frames, image.height);
     RECT dim = label;
     dim.bottom = (label.top + label.bottom) / 2;
     label.top = dim.bottom;
     Text(dc, dim, line, ink);
-    Text(dc, label, hint, (status_ == Status::Retry || status_ == Status::Covered)
+    Text(dc, label, hint, (paused || status == State::Retry || status == State::Covered)
         ? RGB(255, 197, 95) : RGB(115, 230, 216));
+    Fill(dc, pauseRect_, paused ? RGB(11, 126, 117) : RGB(54, 74, 92));
+    Text(dc, pauseRect_, paused ? L"继续" : L"暂停", ink);
+    Fill(dc, undoRect_, session_->CanUndo() ? RGB(54, 74, 92) : RGB(33, 48, 61));
+    Text(dc, undoRect_, L"撤销", session_->CanUndo() ? ink : RGB(137, 151, 167));
     Fill(dc, finishRect_, RGB(11, 126, 117));
     Fill(dc, cancelRect_, RGB(54, 74, 92));
     Text(dc, finishRect_, hotFinish_ ? L"完成 Enter" : L"完成", ink);
@@ -322,25 +346,26 @@ bool Overlay::PlaceBar() {
   SetWindowPos(bar_, nullptr, mon.left, mon.top, 1, 1, SWP_NOACTIVATE | SWP_NOZORDER);
   dpi_ = Bound(static_cast<int>(GetDpiForWindow(bar_)), 96, 384);
   // A compact dock must leave the actionable buttons on even a narrow display.
-  if (Px(372) > Width(mon)) dpi_ = std::max(96, Width(mon) * 96 / 372);
+  if (Px(kBarWidth) > Width(mon)) dpi_ = std::max(72, Width(mon) * 96 / kBarWidth);
   const int gap = Px(6);
-  int w = Px(372), h = Px(54);
+  int w = Px(kBarWidth), h = Px(54);
   int x = Bound((area_.left + area_.right - w) / 2, mon.left, mon.right - w);
   int y;
   if (area_.bottom + h + gap <= mon.bottom) {
     y = area_.bottom + gap;
   } else if (area_.top - h - gap >= mon.top) {
     y = area_.top - h - gap;
-  } else if (area_.right + Px(150) + gap <= mon.right ||
-             area_.left - Px(150) - gap >= mon.left) {
+  } else if (Px(kStackHeight) <= Height(mon) &&
+             (area_.right + Px(150) + gap <= mon.right ||
+              area_.left - Px(150) - gap >= mon.left)) {
     vertical_ = true;
     w = Px(150);
-    h = Px(144);
+    h = Px(kStackHeight);
     x = area_.right + w + gap <= mon.right ? area_.right + gap : area_.left - w - gap;
     y = Bound(area_.top, mon.top, mon.bottom - h);
   } else {
     if (!CanExcludeBar(bar_)) return false;
-    x = mon.right - w - gap;
+    x = std::max(mon.left, mon.right - w - gap);
     y = mon.top + gap;
   }
   return SetWindowPos(bar_, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE) != FALSE;
@@ -349,8 +374,7 @@ bool Overlay::PlaceBar() {
 void Overlay::Begin() {
   selected_ = false;
   const int width = Width(area_), height = Height(area_);
-  if (width < 80 || height < 96 || height > kMaxHeight ||
-      static_cast<std::size_t>(width) * height > 16000000U) {
+  if (!ScrollCaptureSession::ValidSize(width, height)) {
     Update(Status::InvalidSize);
     return;
   }
@@ -370,9 +394,7 @@ void Overlay::Begin() {
     return;
   }
   active_ = true;
-  status_ = Status::Ready;
-  image_.width = width;
-  image_.height = height;
+  session_.reset(new ScrollCaptureSession(width, height));
   SetWindowLongPtrW(mask_, GWL_EXSTYLE, GetWindowLongPtrW(mask_, GWL_EXSTYLE) |
                     WS_EX_NOACTIVATE | WS_EX_TRANSPARENT);
   SetLayeredWindowAttributes(mask_, 0, 255, LWA_ALPHA);
@@ -394,88 +416,28 @@ void Overlay::Begin() {
   Sample(false);
 }
 
-// Sample a sparse grid to coalesce smooth-scroll and animation frames. Only
-// the stitcher can accept a displacement; this fingerprint just limits work.
-std::uint32_t Fingerprint(const unsigned char* data, int w, int h) {
-  std::uint32_t value = 2166136261U;
-  for (int y = 0; y < h; y += 5) {
-    for (int x = 0; x < w; x += 5) {
-      const unsigned char* p = data + (static_cast<std::size_t>(y) * w + x) * 4;
-      value = (value ^ (p[0] | p[1] << 8 | p[2] << 16)) * 16777619U;
-    }
-  }
-  return value;
-}
-
-void Overlay::Append(const unsigned char* current, int shift, int seam) {
-  const int w = image_.width, h = Height(area_);
-  const std::size_t row = static_cast<std::size_t>(w) * 4;
-  const int nextHeight = image_.height + shift;
-  if (nextHeight > kMaxHeight || static_cast<std::size_t>(nextHeight) * w > kMaxPixels) {
-    image_.notice = "已达到长截图尺寸上限，已保留此前成功拼接的部分。";
-    limit_ = true;
-    return;
-  }
-  const std::size_t needed = row * nextHeight;
-  if (needed > image_.pixels.capacity()) {
-    image_.pixels.reserve(std::min(kMaxPixels * 4, needed + needed / 4));
-  }
-  image_.pixels.resize(needed);
-  const std::size_t first = row * (nextHeight - h + seam);
-  std::memcpy(image_.pixels.data() + first, current + row * seam, needed - first);
-  // BI_RGB DIB alpha is undefined. Normalize only newly appended rows.
-  for (std::size_t i = first + 3; i < needed; i += 4) image_.pixels[i] = 255;
-  previous_.assign(current, current + row * h);
-  image_.height = nextHeight;
-  ++image_.frames;
-  lastMatch_ = GetTickCount64();
-  Update(Status::Ready);
-}
-
 void Overlay::Sample(bool final) {
-  if (Stopped() || !active_ || limit_) return;
+  if (Stopped() || !session_ || session_->Paused() || session_->Status() == State::Limit) return;
   POINT cursor;
   if (!GetCursorPos(&cursor) || !IsWindowVisible(bar_) || !IsWindowVisible(mask_)) {
     cancel_ = true;
     return;
   }
+  const State before = session_->Status();
+  bool appended = false;
   if (Target() != target_) {
-    evaluatedValid_ = false;
-    if (status_ != Status::Covered) Update(Status::Covered);
-    return;
-  }
-  const unsigned char* data = region_.Read();
-  if (!data) { error_ = "读取选区失败，请检查屏幕状态后重试。"; return; }
-  const int w = Width(area_), h = Height(area_);
-  const std::uint32_t signature = Fingerprint(data, w, h);
-  const ULONGLONG now = GetTickCount64();
-  if (!final && image_.frames && signature != observed_) {
-    observed_ = signature;
-    if (!changingSince_) changingSince_ = now;
-    // Force an occasional match during a continuous scroll; otherwise wait
-    // one sample for inertia to settle, without dropping the last good frame.
-    if (now - changingSince_ < 220) {
-      if (status_ == Status::Ready) Update(Status::Moving);
-      return;
+    session_->Covered();
+  } else {
+    const unsigned char* data = region_.Read();
+    if (!data) { error_ = "读取选区失败，请检查屏幕状态后重试。"; return; }
+    if (Target() != target_) {
+      session_->Covered();
+    } else {
+      appended = session_->Submit(data, final);
+      if (appended) lastMatch_ = GetTickCount64();
     }
   }
-  changingSince_ = 0;
-  if (!final && evaluatedValid_ && signature == evaluated_) {
-    if (status_ == Status::Moving) Update(Status::Ready);
-    return;
-  }
-  evaluatedValid_ = true;
-  observed_ = evaluated_ = signature;
-  if (!image_.frames) { Append(data, 0, 0); return; }
-  int shift = 0, seam = 0;
-  const int result = cy_scroll_match(previous_.data(), data, w, h, &shift, &seam);
-  if (result == 0) {
-    if (status_ != Status::Ready) Update(Status::Ready);
-  } else if (result > 0 && shift > 0 && shift < h && seam >= 0 && seam <= h - shift) {
-    Append(data, shift, seam);
-  } else {
-    Update(Status::Retry);
-  }
+  if (appended || before != session_->Status()) InvalidateRect(bar_, nullptr, FALSE);
 }
 
 bool Overlay::Run(ScrollCaptureResult* out, std::string* error) {
@@ -483,8 +445,8 @@ bool Overlay::Run(ScrollCaptureResult* out, std::string* error) {
   if (!Open()) { *error = "无法打开长截图框选窗口。"; return false; }
   lastMatch_ = GetTickCount64();
   const ULONGLONG began = lastMatch_;
-  ULONGLONG nextSample = 0;
-  while (!Stopped() && !limit_ && !finish_) {
+  bool timedOut = false;
+  while (!Stopped() && !finish_) {
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
       if (msg.message == WM_QUIT) { cancel_ = true; break; }
@@ -492,39 +454,42 @@ bool Overlay::Run(ScrollCaptureResult* out, std::string* error) {
       DispatchMessageW(&msg);
       if (Stopped() || selected_ || finish_) break;
     }
-    if (Stopped()) break;
+    if (Stopped() || finish_) break;
     if (selected_) {
       Begin();
-      nextSample = GetTickCount64() + 100;
+      if (Stopped()) break;
+      if (session_) nextSample_ = GetTickCount64() + session_->IntervalMs();
     }
-    if (finish_) break;
+    const ULONGLONG now = GetTickCount64();
     // Always settle before the WebView bridge's 30-minute response timeout.
-    if (GetTickCount64() - began >= 25ULL * 60 * 1000) {
-      image_.notice = "已达到单次截图的时间上限，已保留此前成功拼接的部分。";
-      limit_ = true;
-      break;
-    }
-    if (GetTickCount64() - lastMatch_ > 180000) {
+    if (now - began >= 25ULL * 60 * 1000) { timedOut = true; break; }
+    const bool paused = session_ && session_->Paused();
+    if (!paused && now - lastMatch_ > 180000) {
       error_ = "长截图 3 分钟无新增内容，已自动取消。";
       break;
     }
-    if (active_ && GetTickCount64() >= nextSample) {
-      Sample(false);
-      nextSample = GetTickCount64() + 95;
+    DWORD wait = 50;
+    if (session_ && !paused) {
+      if (now >= nextSample_) {
+        Sample(false);
+        if (Stopped() || session_->Status() == State::Limit) break;
+        // Charge the capture and match to this interval, not to the next one.
+        nextSample_ = now + session_->IntervalMs();
+      }
+      const ULONGLONG after = GetTickCount64();
+      wait = after >= nextSample_ ? 1 :
+          static_cast<DWORD>(std::min<ULONGLONG>(wait, nextSample_ - after));
     }
-    if (MsgWaitForMultipleObjectsEx(0, nullptr, 50, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_FAILED) {
+    if (MsgWaitForMultipleObjectsEx(0, nullptr, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_FAILED) {
       error_ = "长截图消息循环已终止。";
     }
   }
-  if (finish_ && !Stopped() && !limit_) Sample(true);
-  if (Stopped() || !image_.frames) {
+  if (finish_ && !Stopped()) Sample(true);
+  if (Stopped() || !session_ || !session_->Image().frames) {
     if (error_) *error = error_;
     return false;
   }
-  if (!limit_ && (status_ == Status::Retry || status_ == Status::Covered)) {
-    image_.notice = "最后一屏未能可靠拼接，只保留到上次成功的位置。";
-  }
-  *out = std::move(image_);
+  *out = session_->Finish(timedOut);
   return true;
 }
 

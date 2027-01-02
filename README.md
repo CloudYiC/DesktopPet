@@ -4,10 +4,10 @@
 
 ## 当前功能
 
-- 当前桌面版本为 **v1.11.0**。17 个工具的「[依依课堂](docs/linux-classroom.md)」以 Linux 命令为主，网络、串口、报文分析、Modbus、端口、系统、Hex 和 URL 另有 10 份 C11 源码，支持复制、下载及查看编译运行步骤。无需 Python。点击「导出全部速查表」，或下载[单文件 HTML](out/dist/CloudYiAssistant-Linux-Guide-1.11.0.html)，即可在 Linux 上离线查阅并保存源码。
+- 当前桌面版本为 **v1.12.0**。17 个工具的「[依依课堂](docs/linux-classroom.md)」以 Linux 命令为主，网络、串口、报文分析、Modbus、端口、系统、Hex 和 URL 另有 10 份 C11 源码，支持复制、下载及查看编译运行步骤。无需 Python。点击「导出全部速查表」，或下载[单文件 HTML](out/dist/CloudYiAssistant-Linux-Guide-1.11.0.html)，即可在 Linux 上离线查阅并保存源码。
 - 打开「数据处理 → [文本处理](docs/utility-workspaces.md)」，在「JSON 格式化」「文本比较」「Base64」之间切换，各标签页保留自己的输入、设置和结果。直接搜索原工具名也能进入对应标签页。
 - 在「数据处理 → 哈希计算」核对两段配置文本的 SHA-256 或 MD5 摘要。这里只处理输入框中的 UTF-8 文本，不能直接校验安装包等文件。
-- 在「系统工具 → [长截图](docs/long-screenshot.md)」框选需要截取的窗口内容，手动向下滚动完成拼接，按 Enter 预览、复制或另存 PNG。
+- 在「系统工具 → [长截图](docs/long-screenshot.md)」框选正文后可连续向下滚动，支持暂停、继续和撤销最近一段。看到「未接上」时向上回滚至画面重叠处，按 Enter 完成后可预览、复制或另存 PNG。
 - 在「网络协议 → [网络调试助手](docs/network-debugger.md)」查看本机网卡、子网掩码和网关，识别 UDP 单播、组播和广播。广播仅可逐次确认发送。标题旁的「依依课堂」提供离线通信演示。
 - 在「网络协议 → [十六进制报文分析器](docs/packet-inspector.md)」直接粘贴自己的报文。选中字节后，在「数值解读」对照大小端、整数与浮点数。修改输入或解析起点时清除旧结果；需要向模型提问时，先打开「问依依」，再选择引用范围。
 - 在「网络协议 → 串口调试助手 → [依依课堂](docs/device-debuggers.md#依依课堂)」离线试一试：同样输入 `41`，文本和 HEX 各会发出几个字节？首课内置中文讲解视频、互动演示和随堂练习，不操作真实串口。也可选择本机 MP4，或主动打开 B 站串口课程。
@@ -198,7 +198,7 @@ Evergreen Standalone Installer（x64）。打包前验证两个微软前置程�
 生成结果位于：
 
 ```text
-out/dist/CloudYiAssistant-Setup-1.11.0.exe
+out/dist/CloudYiAssistant-Setup-1.12.0.exe
 ```
 
 安装包支持 Windows 10/11 x64，并提供：
@@ -223,7 +223,7 @@ out/dist/CloudYiAssistant-Setup-1.11.0.exe
 
 ## 在另一台电脑安装
 
-把单个 `CloudYiAssistant-Setup-1.11.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
+把单个 `CloudYiAssistant-Setup-1.12.0.exe` 通过 U 盘复制到 Windows 10/11 x64 电脑并双击，
 按向导安装即可，不需要复制源码、`ui` 文件夹或另外下载运行库。当前个人构建没有购买代码签名
 证书，因此 Windows SmartScreen 可能显示“未知发布者”；确认安装包来自可信来源后，
 可以选择“更多信息”继续运行。正式公开分发前建议为安装包添加 Authenticode 签名。

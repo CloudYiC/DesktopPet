@@ -4,7 +4,7 @@
     name="CloudYiAssistant"
     processorArchitecture="*"
     type="win32"
-    version="1.11.0.0"
+    version="1.12.0.0"
   />
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>

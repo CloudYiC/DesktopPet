@@ -85,7 +85,7 @@ function Preview({ capture }: { capture: Capture }) {
   return <section className={s.preview} aria-label="截图预览">
     <div className={s.previewHead}>
       <div className={s.meta}><strong>{capture.width} × {capture.height} px</strong>
-        <span>{capture.frames > 1 ? `${capture.frames} 帧拼接` : '单屏截图'}</span>
+        <span>{capture.frames > 1 ? `${capture.frames} 段拼接` : '单屏截图'}</span>
       </div>
       <div className={s.zoom} role="group" aria-label="预览缩放">
         <button type="button" aria-pressed={zoom === 'whole'} onClick={() => setZoom('whole')}>整图</button>
@@ -188,9 +188,9 @@ export function LongScreenshot({ tool, onBack }: { tool: ToolDefinition; onBack(
       {!supported && <p className={s.notice}>请在 Windows 桌面客户端中使用长截图。</p>}
       {issue}
       <ol className={s.steps}>
-        <li><strong>拖动框选</strong><p>只框滚动区域，避开固定标题和侧栏。</p></li>
-        <li><strong>慢慢向下滚动</strong><p>在选区内滚动，每次不超过半屏。滚得太快时，往回滚一点再继续。</p></li>
-        <li><strong>完成截图</strong><p>按 <kbd>Enter</kbd> 完成，<kbd>Esc</kbd> 取消。不滚动也能截取单屏。</p></li>
+        <li><strong>拖动框选</strong><p>只框正文，避开固定标题和侧栏。按 <kbd>Enter</kbd> 完成，<kbd>Esc</kbd> 取消。不滚动也能截单屏。</p></li>
+        <li><strong>连续向下滚动</strong><p>留意控制条上的段数和高度，别拖动滚动条跳过整屏。提示「未接上」时，向上回滚到画面重叠处。</p></li>
+        <li><strong>按需暂停或撤销</strong><p>撤销最近一段会自动暂停，回滚到画面重叠处再点「继续」。暂停时点「完成」只保留已拼接的部分。</p></li>
       </ol>
     </div>}
     <ConfirmDialog open={confirm} title="清除当前截图？" confirmLabel="清除截图"

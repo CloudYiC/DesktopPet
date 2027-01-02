@@ -134,6 +134,7 @@ add_executable(MiloDesktopPet WIN32
   src/NetworkDebugService.cpp
   src/ReminderStore.cpp
   src/ScrollCapture.cpp
+  src/ScrollCaptureSession.cpp
   src/ScreenshotImage.cpp
   src/SoftwareService.cpp
   src/SystemService.cpp
@@ -208,12 +209,17 @@ if(BUILD_TESTING)
   add_executable(MiloScrollStitchTests tests/ScrollStitchTests.c)
   target_link_libraries(MiloScrollStitchTests PRIVATE cloudyi_core_c)
   add_test(NAME MiloScrollStitchTests COMMAND MiloScrollStitchTests)
+  add_executable(MiloScrollCaptureSessionTests tests/ScrollCaptureSessionTests.cpp src/ScrollCaptureSession.cpp)
+  target_include_directories(MiloScrollCaptureSessionTests PRIVATE include)
+  target_link_libraries(MiloScrollCaptureSessionTests PRIVATE cloudyi_core_c)
+  add_test(NAME MiloScrollCaptureSessionTests COMMAND MiloScrollCaptureSessionTests)
   add_executable(MiloScreenshotImageTests tests/ScreenshotImageTests.cpp src/ScreenshotImage.cpp)
   target_include_directories(MiloScreenshotImageTests PRIVATE include)
   target_compile_definitions(MiloScreenshotImageTests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_link_libraries(MiloScreenshotImageTests PRIVATE cloudyi_core_c windowscodecs shlwapi ole32 uuid)
   if(MSVC)
     target_compile_options(MiloScrollStitchTests PRIVATE /W4 /utf-8)
+    target_compile_options(MiloScrollCaptureSessionTests PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(MiloScreenshotImageTests PRIVATE /W4 /permissive- /utf-8)
   endif()
   add_test(NAME MiloScreenshotImageTests COMMAND MiloScreenshotImageTests)
