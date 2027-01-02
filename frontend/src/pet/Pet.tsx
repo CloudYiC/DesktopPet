@@ -15,6 +15,7 @@ import type {
   Reminder,
   ReminderPriority,
 } from '../types';
+import { resolveCharacters } from './characters';
 import styles from './Pet.module.scss';
 
 type PetAction = 'idle' | 'walkLeft' | 'walkRight' | 'wave' | 'hop' | 'sleepy' | 'petted';
@@ -41,14 +42,6 @@ interface DragGesture {
 }
 
 /** Fallback shown before the first native state snapshot arrives. */
-const builtInCharacter: CharacterProfile = {
-  id: 'builtin',
-  name: '经典小鼠',
-  imageUrl: '/assets/milo-sprite.png',
-  layout: 'sheet',
-  builtIn: true,
-};
-
 const emptyState: AppState = {
   reminders: [],
   now: Date.now(),
@@ -57,8 +50,8 @@ const emptyState: AppState = {
   speechEnabled: false,
   financeWebsiteUrl: '',
   learningWebsiteUrl: '',
-  characters: [builtInCharacter],
-  activeCharacterId: 'builtin',
+  characters: [],
+  activeCharacterId: '',
   workspaceTheme: 'warm',
   workspaceTextSize: 'comfortable',
   openLastView: true,
@@ -192,9 +185,8 @@ export function Pet() {
   const dragGesture = useRef<DragGesture | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const characterRef = useRef<HTMLDivElement | null>(null);
-  const activeCharacter = state.characters?.find(
-    (character) => character.id === state.activeCharacterId,
-  ) ?? state.characters?.[0] ?? builtInCharacter;
+  const { activeCharacter } = resolveCharacters(state);
+  const characterReady = !!state.activeCharacterId;
 
   /** Restarts the short completion-confetti animation. */
   const triggerCelebration = () => {
@@ -320,6 +312,7 @@ export function Pet() {
   }, []);
 
   useEffect(() => {
+    if (!characterReady) return;
     let cancelled = false;
     renderCharacterIcon(activeCharacter).then((dataUrl) => {
       if (!cancelled) {
@@ -332,7 +325,7 @@ export function Pet() {
       // The packaged application keeps its embedded icon when rendering fails.
     });
     return () => { cancelled = true; };
-  }, [activeCharacter.id, activeCharacter.imageUrl, activeCharacter.layout]);
+  }, [characterReady, activeCharacter.id, activeCharacter.imageUrl, activeCharacter.layout]);
 
   useEffect(() => {
     // Autonomous actions are suppressed while a reminder owns the character.
@@ -496,7 +489,7 @@ export function Pet() {
   } as CSSProperties;
   // JSON string escaping prevents quotes in generated file URLs from breaking CSS.
   const characterImageStyle = {
-    backgroundImage: `url(${JSON.stringify(activeCharacter.imageUrl)})`,
+    backgroundImage: characterReady ? `url(${JSON.stringify(activeCharacter.imageUrl)})` : 'none',
   };
 
   return (

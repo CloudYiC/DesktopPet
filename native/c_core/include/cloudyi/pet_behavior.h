@@ -13,6 +13,21 @@ extern "C" {
 int cloudyi_pet_should_show(int workspace_on_desktop, int manually_hidden,
                            int presenting);
 
+/* A build exposes exactly one built-in character. Public source builds
+ * without the private image retain the public sprite as their fallback. */
+typedef struct cloudyi_pet_character {
+  const char* id;
+  const char* name;
+  const char* image_url;
+  const char* layout;
+} cloudyi_pet_character;
+
+const cloudyi_pet_character* cloudyi_pet_builtin(int has_yiyi);
+int cloudyi_pet_reserved_id(const char* id);
+/* Returns the supplied valid upload ID or the current build's built-in ID.
+ * No allocation; the result may point into the caller's requested ID. */
+const char* cloudyi_pet_resolve_id(int has_yiyi, const char* requested, int known_upload);
+
 /* Empty clears a shortcut. Nonempty values must be bounded HTTP(S) URLs. */
 int cloudyi_shortcut_url_is_valid(const char* url, size_t length);
 

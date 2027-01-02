@@ -8,6 +8,25 @@ int cloudyi_pet_should_show(int workspace_on_desktop, int manually_hidden,
   return presenting || (!workspace_on_desktop && !manually_hidden);
 }
 
+static const cloudyi_pet_character yiyi = {
+    "builtin-girl", "粉色依依", "https://milo.local/assets/private-default-girl.png", "single"};
+static const cloudyi_pet_character public_sprite = {
+    "builtin", "经典小鼠", "https://milo.local/assets/milo-sprite.png", "sheet"};
+
+const cloudyi_pet_character* cloudyi_pet_builtin(int has_yiyi) {
+  return has_yiyi ? &yiyi : &public_sprite;
+}
+
+int cloudyi_pet_reserved_id(const char* id) {
+  return id && (!strcmp(id, yiyi.id) || !strcmp(id, public_sprite.id));
+}
+
+const char* cloudyi_pet_resolve_id(int has_yiyi, const char* requested, int known_upload) {
+  if (known_upload && requested && *requested && !cloudyi_pet_reserved_id(requested))
+    return requested;
+  return cloudyi_pet_builtin(has_yiyi)->id;
+}
+
 static int hex_digit(unsigned char value) {
   if (value >= '0' && value <= '9') return value - '0';
   if (value >= 'a' && value <= 'f') return value - 'a' + 10;

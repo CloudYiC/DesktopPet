@@ -130,7 +130,7 @@ class Application final {
   void SaveCharacters();
   bool HasCharacter(const std::string& id) const;
   bool HasPackagedGirl() const;
-  std::string DefaultCharacterId() const;
+  std::string ResolveCharacterId(const std::string& requested) const;
 
   HINSTANCE instance_{};
   std::unique_ptr<WebViewWindow> petWindow_;
@@ -179,7 +179,7 @@ class Application final {
   bool hasPresentedReminder_{};
   std::string petName_{"可爱依依"};
   std::vector<CharacterProfile> characters_;
-  std::string activeCharacterId_{"builtin"};
+  std::string activeCharacterId_;
   bool soundEnabled_{true};
   bool speechEnabled_{};
   std::string financeWebsiteUrl_;

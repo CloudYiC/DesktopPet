@@ -17,7 +17,12 @@ const { chromium } = require('playwright');
         { id: 8102, title: '合成以后提醒', dueAt: now + 3 * 86400000, completed: false, notified: false, repeatRule: 'daily', priority: 'normal' },
       ],
       now, petName: '可爱依依', soundEnabled: false, speechEnabled: true, autoHideEnabled: false, autoHideMinutes: 17,
-      characters: [{ id: 'builtin', name: '经典小鼠', imageUrl: '/assets/milo-sprite.png', layout: 'sheet', builtIn: true }],
+      financeWebsiteUrl: '', learningWebsiteUrl: '',
+      // Legacy snapshots can still name the retired character as active.
+      characters: [
+        { id: 'builtin', name: '经典小鼠', imageUrl: '', layout: 'sheet', builtIn: true },
+        { id: 'builtin-girl', name: '粉色依依', imageUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="20" fill="pink"/></svg>'), layout: 'single', builtIn: true },
+      ],
       activeCharacterId: 'builtin', workspaceTheme: 'warm', workspaceTextSize: 'comfortable', openLastView: true,
       lastDashboardView: 'today', lastToolCategory: '',
     };
@@ -47,7 +52,7 @@ const { chromium } = require('playwright');
   page.on('pageerror', (error) => errors.push(error.message));
   const output = path.resolve(__dirname, '../artifacts/settings-layout');
   fs.mkdirSync(output, { recursive: true });
-  const tabs = ['常规', '本机数据', 'AI 服务', '关于'];
+  const tabs = ['常规', '桌面依依', '本机数据', 'AI 服务', '关于'];
   const sidebar = () => page.getByRole('complementary').first();
   const main = () => page.getByRole('main').last();
   const mainHeader = () => main().locator(':scope > header');
@@ -82,17 +87,20 @@ const { chromium } = require('playwright');
     const { width, height } = page.viewportSize();
     assert.ok(frame.scrollWidth <= frame.clientWidth + 1, `${label} has no horizontal overflow`);
     assert.ok(content.right <= width + 1, `${label} settings panel stays inside client width`);
-    if (width >= 1024) {
+    const petSettings = await tab('桌面依依').getAttribute('aria-selected') === 'true';
+    if (width >= 1024 && !petSettings) {
       assert.ok(frame.scrollHeight <= frame.clientHeight + 1, `${label} has no unnecessary outer vertical scroll ${JSON.stringify(frame)}`);
       assert.ok(content.bottom <= height + 1, `${label} fits default client height`);
     } else {
-      assert.ok(['auto', 'scroll'].includes(frame.overflowY), 'narrow settings retain natural scrolling, not overflow hiding');
+      assert.ok(['auto', 'scroll'].includes(frame.overflowY), label + ' retains natural scrolling, not overflow hiding');
     }
+    const panel = await geometry(settings().getByRole('tabpanel'));
+    assert.ok(panel.scrollWidth <= panel.clientWidth + 1, label + ' tab content has no horizontal overflow');
     for (const action of await settings().getByRole('button').all()) {
       await action.scrollIntoViewIfNeeded();
       const box = await geometry(action);
       assert.ok(box.right <= width + 1 && box.x >= 0 && box.bottom <= height + 1 && box.y >= 0, `${label} button remains reachable: ${await action.innerText()}`);
-      assert.ok(box.height >= 36, `${label} settings button preserves a comfortable pointer target`);
+      assert.ok(box.height >= 36, `${label} settings button preserves a comfortable pointer target: ${await action.getAttribute('type')} ${await action.innerText()} (${box.height}px)`);
     }
     if (await settings().getByRole('group', { name: '主题颜色', exact: true }).count()) {
       const choices = await settings().getByRole('group', { name: '主题颜色', exact: true }).getByRole('button').all();
@@ -119,6 +127,11 @@ const { chromium } = require('playwright');
     await page.goto(process.env.PACKET_TEST_URL || 'http://127.0.0.1:3002/?mode=dashboard');
     await page.waitForFunction(() => window.__settingsFixture?.syncCount > 0);
     await openSettings();
+    assert.equal(await tab('常规').getAttribute('aria-selected'), 'true', 'normal entry defaults to general settings');
+    assert.deepEqual(await settings().getByRole('tab').locator('span').allInnerTexts(), tabs);
+    assert.equal(await sidebar().getByRole('button', { name: /助手设置/ }).count(), 1);
+    assert.equal(await sidebar().getByRole('button', { name: /^设置$|10\s*秒后测试提醒/ }).count(), 0, 'no duplicate settings or reminder test action');
+    assert.equal(await sidebar().getByText('可爱依依现在', { exact: true }).count(), 0, 'the sidebar no longer repeats the status card');
     for (const [theme, name] of [['warm', '暖杏'], ['cloud', '云青'], ['rose', '柔粉']]) {
       await button(name).click();
       await page.waitForFunction((theme) => document.documentElement.dataset.workspaceTheme === theme, theme);
@@ -143,7 +156,26 @@ const { chromium } = require('playwright');
       assert.ok(!('autoHideEnabled' in payload) && !('autoHideMinutes' in payload), 'retired auto-hide settings never reach the host');
     }
     await tab('常规').focus(); await page.keyboard.press('ArrowRight');
-    assert.equal(await tab('本机数据').getAttribute('aria-selected'), 'true', 'arrow key selects the next settings tab');
+    assert.equal(await tab('桌面依依').getAttribute('aria-selected'), 'true', 'arrow key selects desktop companion settings');
+    const panel = settings().getByRole('tabpanel');
+    for (const name of ['网站快捷入口', '名字与提醒声音', '角色衣柜']) {
+      assert.equal(await panel.getByRole('heading', { name, exact: true }).count(), 1);
+    }
+    assert.equal(await panel.getByText('经典小鼠', { exact: true }).count(), 0);
+    assert.ok(await panel.getByRole('article').filter({ hasText: '粉色依依' }).getByRole('button', { name: '使用中' }).isDisabled(), 'old default falls back to Yiyi');
+    await panel.getByRole('switch', { name: /^提醒音/ }).click();
+    await page.waitForFunction(() => window.__settingsFixture.app.soundEnabled === true);
+    await panel.getByRole('switch', { name: /^语音播报/ }).click();
+    await page.waitForFunction(() => window.__settingsFixture.app.speechEnabled === false);
+    await panel.getByLabel('小助手名字', { exact: true }).fill('依依测试');
+    await button('保存名字').click();
+    await page.waitForFunction(() => window.__settingsFixture.app.petName === '依依测试');
+    assert.deepEqual(await page.evaluate(() => {
+      const { soundEnabled, speechEnabled, workspaceTheme, workspaceTextSize } = window.__settingsFixture.app;
+      return [soundEnabled, speechEnabled, workspaceTheme, workspaceTextSize];
+    }), [true, false, 'rose', 'large'], 'editing companion settings keeps general preferences intact');
+    await changeFixture({ petName: '可爱依依' });
+    await tab('桌面依依').focus();
     await page.keyboard.press('End'); assert.equal(await tab('关于').getAttribute('aria-selected'), 'true');
     await page.keyboard.press('Home'); assert.equal(await tab('常规').getAttribute('aria-selected'), 'true');
 
@@ -161,11 +193,11 @@ const { chromium } = require('playwright');
     await page.setViewportSize({ width: 1280, height: 800 });
     await changeFixture({ workspaceTheme: 'warm', workspaceTextSize: 'comfortable' });
     const petNav = sidebar().getByRole('navigation', { name: '小助手功能', exact: true });
+    assert.equal(await petNav.getByRole('button').count(), 3, 'only today, all reminders and status remain');
     for (const [navigation, required] of [
       [/^今天/, ['今天接下来要做', '合成今日提醒']],
       [/^全部事项/, ['全部未完成事项', '合成今日提醒', '合成以后提醒']],
       [/^可爱依依状态/, ['和可爱依依互动', '挥挥手', '休息一下']],
-      [/^设置$/, ['角色衣柜', '名字与提醒声音', '网站快捷入口']],
     ]) {
       await petNav.getByRole('button', { name: navigation }).click(); await assertInsets(String(navigation));
       const text = await main().innerText();
@@ -173,7 +205,7 @@ const { chromium } = require('playwright');
       assert.equal(await mainHeader().locator('p').count(), 1, 'pet header explanation is retained');
     }
     assert.deepEqual(errors, [], 'no uncaught browser errors');
-    console.log('PASS: 4 tabs × 4 sizes × 2 typography preferences; compact unified headers, keyboard tab navigation, no obsolete module manager, and preserved today/all/status/pet-settings content.');
+    console.log('PASS: 5 tabs × 4 sizes × 2 typography preferences; unified settings, keyboard navigation, desktop companion preferences and streamlined sidebar.');
     console.log(`Screenshots: ${output}`);
   } finally { await context.close(); await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

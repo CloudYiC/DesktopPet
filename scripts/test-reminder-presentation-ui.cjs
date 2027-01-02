@@ -1,7 +1,7 @@
 /**
  * Reminder browser regression using an isolated, synthetic WebView host.
- * The real ten-second wait checks the dashboard's requested due time; the test
- * then supplies native events. It does NOT test Windows timers, window z-order,
+ * Submit the normal dashboard form and simulate its due event in the host.
+ * This does NOT test Windows timers, window z-order,
  * monitor placement, installation, or the user's reminder database.
  *
  * Run against a frontend production preview using PACKET_TEST_URL and, when
@@ -23,12 +23,13 @@ const singleImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http:/
   await context.addInitScript(({ singleImage }) => {
     const listeners = new Set();
     const builtin = { id: 'builtin', name: '经典小鼠', imageUrl: '/assets/milo-sprite.png', layout: 'sheet', builtIn: true };
+    const girl = { id: 'builtin-girl', name: '粉色依依', imageUrl: singleImage, layout: 'single', builtIn: true };
     const single = { id: 'synthetic-single', name: '合成测试角色', imageUrl: singleImage, layout: 'single', builtIn: false };
     const app = { reminders: [], now: Date.now(), petName: '测试依依', soundEnabled: false, speechEnabled: false,
       autoHideEnabled: true, autoHideMinutes: 10, characters: [builtin, single], activeCharacterId: single.id,
       workspaceTheme: 'warm', workspaceTextSize: 'comfortable', openLastView: true,
       lastDashboardView: 'toolbox', lastToolCategory: '' };
-    const fixture = window.__reminderFixture = { app, builtin, single, calls: [], events: [], emit: null, sync: null };
+    const fixture = window.__reminderFixture = { app, builtin, girl, single, calls: [], events: [], emit: null, sync: null };
     fixture.emit = (type, payload) => {
       fixture.events.push({ type, at: Date.now() });
       listeners.forEach((listener) => listener({ data: { type, payload } }));
@@ -109,24 +110,30 @@ const singleImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http:/
     await pet.goto(modeUrl('pet'));
     await character().waitFor();
     await dashboard.goto(modeUrl('dashboard'));
-    const testButton = dashboard.getByRole('button', { name: '10 秒后测试提醒', exact: true });
-    await testButton.waitFor();
-    await testButton.click();
+    await dashboard.getByRole('searchbox', { name: '搜索工具' }).waitFor();
+    assert.equal(await dashboard.getByRole('button', { name: '10 秒后测试提醒', exact: true }).count(), 0);
+    await dashboard.getByRole('button', { name: /^全部事项/ }).click();
+    await dashboard.getByLabel('事项名称', { exact: true }).fill('站起来活动一下');
+    await dashboard.getByLabel('紧急程度', { exact: true }).selectOption('urgent');
+    const scheduled = await dashboard.getByLabel('提醒时间', { exact: true }).evaluate(input => new Date(input.value).getTime());
+    await dashboard.getByRole('button', { name: '交给测试依依', exact: true }).click();
     const creation = await requests(dashboard, 'reminder.create');
-    assert.equal(creation.length, 1, 'one test click submits one reminder');
+    assert.equal(creation.length, 1, 'one normal form submission creates one reminder');
     const { payload, receivedAt } = creation[0];
     assert.equal(payload.title, '站起来活动一下');
     assert.equal(payload.repeatRule, 'none');
     assert.equal(payload.priority, 'urgent');
-    assert.ok(payload.dueAt - receivedAt >= 9900 && payload.dueAt - receivedAt <= 10000, 'test schedules ten seconds, not ten minutes');
-    const first = { ...payload, id: 81001, completed: false, notified: false };
-    await sync(dashboard, { reminders: [first] });
-    await sync(pet, { reminders: [first] });
+    assert.equal(payload.dueAt, scheduled);
+    assert.ok(scheduled > receivedAt, 'form supplies a future reminder time');
+    const upcoming = { ...payload, id: 81001, completed: false, notified: false };
+    await sync(dashboard, { reminders: [upcoming] });
+    await sync(pet, { reminders: [upcoming] });
+    await dashboard.getByRole('button', { name: '完成 站起来活动一下', exact: true }).waitFor();
     assert.equal(await placard().count(), 0, 'future reminder is not displayed early');
     assert.equal(await dashboard.getByRole('button', { name: /工具首页/ }).isVisible(), true, 'dashboard remains open during test');
-    await pet.waitForFunction((dueAt) => Date.now() >= dueAt, payload.dueAt, { timeout: 15000 });
-    await emit(pet, 'reminder.triggered', { ...first, notified: true });
-    assert.ok(Date.now() >= first.dueAt, 'synthetic host event is not injected before the real countdown elapses');
+    const first = { ...upcoming, dueAt: Date.now(), notified: true };
+    await sync(dashboard, { reminders: [first] });
+    await emit(pet, 'reminder.triggered', first);
     await checkPlacard(first, 'Urgent');
     assert.match(await character().locator(':scope > div').first().evaluate((element) => getComputedStyle(element).backgroundImage), /data:image\/svg\+xml/,
       'single-image test character is used, never personal artwork');
@@ -160,7 +167,15 @@ const singleImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http:/
     await placard().waitFor({ state: 'hidden' });
     assert.deepEqual((await requests(pet, 'reminder.complete')).map((item) => item.payload), [{ id: first.id }, { id: second.id }], 'center action completes its own reminder once');
 
-    await pet.evaluate(() => { const f = window.__reminderFixture; f.sync({ characters: [f.builtin, f.single], activeCharacterId: f.single.id }); });
+    // A legacy host can send the retired mouse as both first item and saved
+    // choice. The packaged portrait must take priority in this case.
+    await pet.evaluate(() => { const f = window.__reminderFixture; f.sync({ characters: [f.builtin, f.girl], activeCharacterId: f.builtin.id }); });
+    await pet.waitForFunction(() => window.__reminderFixture.calls.some(
+      request => request.type === 'character.icon.update' && request.payload.id === 'builtin-girl',
+    ));
+    assert.match(await sprite.evaluate(element => getComputedStyle(element).backgroundImage), /data:image\/svg\+xml/,
+      'legacy mouse selection resolves to the packaged portrait');
+    await pet.evaluate(() => { const f = window.__reminderFixture; f.sync({ characters: [f.builtin, f.girl, f.single], activeCharacterId: f.single.id }); });
     await pet.setViewportSize({ width: 480, height: 520 });
     const third = { ...first, id: 81003, title: '五分钟后再次提醒', priority: 'important', notified: true };
     await sync(pet, { reminders: [third] });
@@ -175,13 +190,13 @@ const singleImage = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http:/
     const postponed = await pet.evaluate(() => window.__reminderFixture.app.reminders[0]);
     assert.ok(postponed.dueAt >= snoozeStart + 300000 && postponed.notified === false, 'synthetic host stores five-minute postponement');
 
-    // A wholly empty wardrobe must still use the public built-in character.
+    // A wholly empty wardrobe uses the application icon as a last resort.
     await sync(pet, { characters: [], activeCharacterId: 'missing-selection' });
-    assert.match(await character().locator(':scope > div').first().evaluate((element) => getComputedStyle(element).backgroundImage), /\/assets\/milo-sprite\.png/);
+    assert.match(await sprite.evaluate(element => getComputedStyle(element).backgroundImage), /\/assets\/app-icon\.png/);
     assert.equal(await character().getAttribute('tabindex'), '0', 'ordinary pet interaction is restored after dismissal');
     assert.deepEqual(nativeDialogs, [], 'no browser-native confirmation dialogs');
     assert.deepEqual(errors, [], 'no uncaught browser errors');
-    console.log('PASS reminder UI: real 10-second creation interval with dashboard open; synthetic host presentation, 3 priorities/native-sized surfaces, single image/public sheet fallbacks, exact-target center/bubble completion, presentation.ended and 5-minute snooze. Windows placement/timers and real installation are outside this test.');
+    console.log('PASS reminder UI: normal form with dashboard open; simulated due event, 3 priorities/native-sized surfaces, legacy selection, portrait/sheet/icon fallbacks, exact-target completion, presentation.ended and 5-minute snooze. Windows placement/timers and real installation are outside this test.');
   } catch (error) {
     await pet.screenshot({ path: path.join(output, 'failure-pet.png') }).catch(() => {});
     await dashboard.screenshot({ path: path.join(output, 'failure-dashboard.png') }).catch(() => {});

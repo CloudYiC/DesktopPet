@@ -4,5 +4,4 @@ export type DashboardView =
   | 'today'
   | 'all'
   | 'status'
-  | 'settings'
   | 'account';

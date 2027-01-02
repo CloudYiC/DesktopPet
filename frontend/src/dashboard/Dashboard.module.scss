@@ -161,90 +161,9 @@ $peach: var(--theme-accent);
   }
 }
 
-.petCard {
-  position: relative;
-  display: grid;
-  width: 100%;
-  margin-top: auto;
-  min-height: 70px;
-  padding: 12px;
-  align-items: center;
-  grid-template-columns: 48px 1fr;
-  gap: 10px;
-  color: inherit;
-  cursor: pointer;
-  background: $sand;
-  border: 1px solid rgba(107, 79, 59, 0.07);
-  border-radius: 16px;
-  font: inherit;
-  text-align: left;
-  transition: transform 160ms ease, border-color 160ms ease;
-
-  &:hover {
-    border-color: rgba(22, 139, 133, 0.22);
-    transform: translateY(-2px);
-  }
-
-  span,
-  strong {
-    display: block;
-  }
-
-  span {
-    color: $muted;
-    font-size: 0.75rem;
-    line-height: 1.35;
-  }
-
-  strong {
-    margin-top: 2px;
-    color: $ink;
-    font-size: 0.8125rem;
-    line-height: 1.35;
-  }
-
-  i {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 7px;
-    height: 7px;
-    background: #46b77c;
-    border: 2px solid $paper;
-    border-radius: 50%;
-  }
-}
-
-.petPortrait {
-  width: 48px;
-  height: 48px;
-  background-image: url('/assets/milo-sprite.png');
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  background-size: 400% 200%;
-  border-radius: 14px;
-}
-
 .singlePortrait {
   background-position: center bottom !important;
   background-size: contain !important;
-}
-
-.testButton {
-  margin-top: 10px;
-  min-height: 40px;
-  padding: 10px 12px;
-  color: $teal-dark;
-  cursor: pointer;
-  background: transparent;
-  border: 1px dashed rgba(22, 139, 133, 0.3);
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 700;
-
-  &:hover {
-    background: rgba(22, 139, 133, 0.06);
-  }
 }
 
 .content {
@@ -802,8 +721,17 @@ $peach: var(--theme-accent);
 
 .settingsView {
   display: grid;
-  margin-top: 24px;
-  gap: 13px;
+  min-width: 0;
+  gap: 12px;
+
+  .sectionHeading {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+
+    h2 { margin: 0; font: inherit; font-size: 0.875rem; font-weight: 650; color: $teal-dark; }
+    em { overflow-wrap: anywhere; }
+  }
 }
 
 .statusHero {
@@ -834,7 +762,6 @@ $peach: var(--theme-accent);
   .statusCharacter {
     position: absolute;
     inset: -15px -1px -2px;
-    background-image: url('/assets/milo-sprite.png');
     background-repeat: no-repeat;
     background-position: 33.333% 100%;
     background-size: 400% 200%;
@@ -1009,17 +936,19 @@ $peach: var(--theme-accent);
   box-shadow: 0 13px 30px rgba(83, 63, 49, 0.05);
 }
 
-.characterPanel {
-  padding: 20px 22px 22px;
-  background: color-mix(in srgb, $paper 86%, transparent);
-  border: 1px solid rgba(83, 63, 49, 0.08);
-  border-radius: 21px;
-  box-shadow: 0 13px 30px rgba(83, 63, 49, 0.05);
+.characterPanel,
+.preferencesPanel,
+.websitePanel {
+  padding: 12px 14px;
+  min-width: 0;
+  background: $paper;
+  border: 1px solid rgba(86, 66, 52, 0.08);
+  border-radius: 9px;
 }
 
 .characterUpload {
   display: grid;
-  margin-top: 14px;
+  margin-top: 9px;
   align-items: end;
   grid-template-columns: minmax(150px, 1fr) minmax(170px, 1fr) auto;
   gap: 9px;
@@ -1055,6 +984,7 @@ $peach: var(--theme-accent);
 }
 
 .uploadButton {
+  position: relative;
   display: grid !important;
   min-width: 104px;
   height: 44px;
@@ -1065,12 +995,15 @@ $peach: var(--theme-accent);
   background: $teal;
   border-radius: 11px;
 
+  &:focus-within { outline: 2px solid $teal-dark; outline-offset: 3px; }
+
   input {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     opacity: 0;
-    pointer-events: none;
+    cursor: pointer;
   }
 }
 
@@ -1083,60 +1016,55 @@ $peach: var(--theme-accent);
 
 .characterGrid {
   display: grid;
-  margin-top: 12px;
-  // Keep wardrobe labels and the two remaining actions comfortably readable.
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  margin-top: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 9px;
 
   > article {
     display: grid;
     min-width: 0;
-    padding: 11px;
-    background: #f6efe7;
+    padding: 8px 12px;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    background: $sand;
     border: 1px solid transparent;
-    border-radius: 15px;
-    transition: border-color 160ms ease, transform 160ms ease;
+    border-radius: 9px;
 
     > div:first-child {
-      width: 82px;
-      height: 92px;
-      margin: 0 auto;
+      grid-area: 1 / 1 / 3 / 2;
+      width: 48px;
+      height: 54px;
       background-repeat: no-repeat;
       background-position: 0 0;
       background-size: 400% 200%;
-      border-radius: 10px;
-      filter: drop-shadow(0 6px 5px rgba(72, 48, 31, 0.13));
     }
 
     > span {
-      margin-top: 7px;
-      color: $teal;
+      grid-area: 2 / 2;
+      align-self: start;
+      color: $muted;
       font-size: 0.75rem;
-      font-weight: 800;
-      line-height: 1.35;
     }
 
     > strong {
-      margin-top: 2px;
-      overflow: hidden;
+      grid-area: 1 / 2;
+      align-self: end;
       color: $ink;
-      font-size: 0.75rem;
-      line-height: 1.4;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      font-size: 0.875rem;
+      overflow-wrap: anywhere;
     }
   }
 
   .activeCharacter {
-    background: #e8f4f1;
-    border-color: rgba(22, 139, 133, 0.34);
-    transform: translateY(-2px);
+    background: color-mix(in srgb, $teal 9%, $paper);
+    border-color: color-mix(in srgb, $teal 30%, transparent);
   }
 }
 
 .characterActions {
   display: flex;
-  margin-top: 7px;
+  grid-area: 1 / 3 / 3 / 4;
   gap: 6px;
 
   button {
@@ -1159,7 +1087,7 @@ $peach: var(--theme-accent);
       background: $teal;
     }
 
-    &:last-child:not(:disabled) {
+    &:last-child:not(:first-child):not(:disabled) {
       color: #a65f56;
     }
   }
@@ -1218,26 +1146,9 @@ $peach: var(--theme-accent);
   }
 }
 
-.preferencesPanel {
-  padding: 20px 22px 22px;
-  background: color-mix(in srgb, $paper 86%, transparent);
-  border: 1px solid rgba(83, 63, 49, 0.08);
-  border-radius: 21px;
-  box-shadow: 0 13px 30px rgba(83, 63, 49, 0.05);
-}
-
-.websitePanel {
-  padding: 20px 22px 22px;
-  background: linear-gradient(135deg, color-mix(in srgb, $teal 7%, $paper), $paper 55%);
-  border: 1px solid color-mix(in srgb, $teal 16%, transparent);
-  border-radius: 21px;
-  box-shadow: 0 13px 30px rgba(83, 63, 49, 0.05);
-  scroll-margin-top: 12px;
-}
-
 .websiteFields {
   display: grid;
-  margin-top: 14px;
+  margin-top: 9px;
   align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -1275,7 +1186,7 @@ $peach: var(--theme-accent);
 
 .websiteSaveRow {
   display: flex;
-  margin-top: 14px;
+  margin-top: 9px;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -1307,7 +1218,7 @@ $peach: var(--theme-accent);
 
 .preferencesGrid {
   display: grid;
-  margin-top: 14px;
+  margin-top: 9px;
   align-items: end;
   grid-template-columns: minmax(210px, 1fr) minmax(260px, 1.2fr);
   gap: 12px;
@@ -1553,7 +1464,6 @@ $peach: var(--theme-accent);
   .websiteFields { grid-template-columns: 1fr; }
   .characterUpload { grid-template-columns: 1fr 1fr; }
   .uploadButton { grid-column: 1 / -1; }
-  .characterGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

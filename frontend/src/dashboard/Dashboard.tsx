@@ -11,7 +11,8 @@ import { postHostMessage, requestNativePayload, subscribeHost } from '../bridge/
 import { AppSidebar } from '../navigation/AppSidebar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { DashboardView } from '../navigation/types';
-import { WorkspaceCenterView } from '../shell/ShellViews';
+import { builtInCharacter, resolveCharacters } from '../pet/characters';
+import { WorkspaceCenterView, type WorkbenchCenterTab } from '../shell/ShellViews';
 import { Toolbox } from '../toolbox/Toolbox';
 import { categoryById, type ToolCategoryId } from '../toolbox/catalog';
 import type {
@@ -22,22 +23,12 @@ import type {
   Reminder,
   ReminderPriority,
   RepeatRule,
-  WorkspaceTextSize,
-  WorkspaceTheme,
 } from '../types';
 import styles from './Dashboard.module.scss';
 
 type PetAction = 'wave' | 'hop' | 'walkRight' | 'sleepy' | 'petted';
 type PetPreviewAction = PetAction | 'idle';
 type AllReminderFilter = 'all' | 'overdue' | 'today' | 'upcoming' | 'repeating' | 'urgent';
-
-const builtInCharacter: CharacterProfile = {
-  id: 'builtin',
-  name: '经典小鼠',
-  imageUrl: '/assets/milo-sprite.png',
-  layout: 'sheet',
-  builtIn: true,
-};
 
 const initialState: AppState = {
   reminders: [],
@@ -48,7 +39,7 @@ const initialState: AppState = {
   financeWebsiteUrl: '',
   learningWebsiteUrl: '',
   characters: [builtInCharacter],
-  activeCharacterId: 'builtin',
+  activeCharacterId: builtInCharacter.id,
   workspaceTheme: 'warm',
   workspaceTextSize: 'comfortable',
   openLastView: true,
@@ -264,6 +255,7 @@ function readImageAsDataUrl(file: File) {
 
 export function Dashboard() {
   const [state, setState] = useState<AppState>(initialState);
+  const [settingsTab, setSettingsTab] = useState<WorkbenchCenterTab>('appearance');
   const [activeView, setActiveView] = useState<DashboardView>('today');
   const [activeToolCategory, setActiveToolCategory] = useState<ToolCategoryId | null>(null);
   const [title, setTitle] = useState('');
@@ -305,7 +297,8 @@ export function Dashboard() {
         const payload = message.payload as { shortcut?: 'finance' | 'learning' } | undefined;
         // A direct desktop-menu request wins over the remembered startup page.
         restoredNavigation.current = true;
-        setActiveView('settings');
+        setActiveView('account');
+        setSettingsTab('pet');
         setWebsiteFocus((previous) => ({ shortcut: payload?.shortcut, sequence: (previous?.sequence ?? 0) + 1 }));
       }
       if (message.type === 'state.sync') {
@@ -317,14 +310,14 @@ export function Dashboard() {
         if (!restoredNavigation.current) {
           restoredNavigation.current = true;
           if (incoming.openLastView) {
-            // Older installs may remember the removed module-management page.
-            // Restore the tool home instead, including when previewing an older host.
+            // Migrate the two retired top-level pages before saving navigation.
             const wasMarketplace = incoming.lastDashboardView === 'marketplace';
-            const rememberedView = (wasMarketplace ? 'toolbox' : incoming.lastDashboardView) as DashboardView;
-            const validViews: DashboardView[] = [
-              'toolbox', 'today', 'all', 'status', 'settings', 'account',
-            ];
-            if (validViews.includes(rememberedView)) setActiveView(rememberedView);
+            const wasPetSettings = incoming.lastDashboardView === 'settings';
+            const rememberedView = wasMarketplace ? 'toolbox' : wasPetSettings ? 'account' : incoming.lastDashboardView;
+            const validViews: DashboardView[] = ['toolbox', 'today', 'all', 'status', 'account'];
+            if (wasPetSettings) setSettingsTab('pet');
+            const view = validViews.find((item) => item === rememberedView);
+            if (view) setActiveView(view);
             if (!wasMarketplace && incoming.lastToolCategory && categoryById(incoming.lastToolCategory as ToolCategoryId)) {
               setActiveToolCategory(incoming.lastToolCategory as ToolCategoryId);
             }
@@ -371,14 +364,14 @@ export function Dashboard() {
   }, [activeToolCategory, activeView, scrollContentToTop]);
 
   useEffect(() => {
-    if (activeView !== 'settings' || !websiteFocus) return;
+    if (activeView !== 'account' || settingsTab !== 'pet' || !websiteFocus) return;
     const frame = window.requestAnimationFrame(() => {
       const field = document.getElementById(websiteFocus.shortcut === 'learning' ? 'learning-website-url' : 'finance-website-url');
       field?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       field?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [activeView, websiteFocus]);
+  }, [activeView, settingsTab, websiteFocus]);
 
   const reminders = useMemo(
     () => [...state.reminders].sort((left, right) => left.dueAt - right.dueAt),
@@ -445,10 +438,7 @@ export function Dashboard() {
   }, [activeView, visibleReminders]);
   const hour = new Date().getHours();
   const petMood = hour >= 23 || hour < 7 ? '有一点困啦' : '精神满满';
-  const characters = state.characters?.length ? state.characters : [builtInCharacter];
-  const activeCharacter = characters.find(
-    (character) => character.id === state.activeCharacterId,
-  ) ?? characters[0];
+  const { characters, activeCharacter } = resolveCharacters(state);
   const activeCategory = categoryById(activeToolCategory);
   const characterImageStyle = {
     // Encode the URL as a CSS string so paths with quotes remain valid.
@@ -472,15 +462,6 @@ export function Dashboard() {
     setDueAt(toDateTimeInput(Date.now() + 30 * 60_000));
     setRepeatRule('none');
     setPriority('normal');
-  };
-
-  const createDemoReminder = () => {
-    postHostMessage('reminder.create', {
-      title: '站起来活动一下',
-      dueAt: Date.now() + 10_000,
-      repeatRule: 'none',
-      priority: 'urgent',
-    });
   };
 
   const complete = (reminder: Reminder) => {
@@ -546,9 +527,9 @@ export function Dashboard() {
       setError('角色图片不能超过 4 MB。');
       return;
     }
-      const nextName = characterName.trim();
-      if (!nextName) {
-        setError('请先填写衣柜款式名称。');
+    const nextName = characterName.trim();
+    if (!nextName) {
+      setError('请先填写衣柜款式名称。');
       return;
     }
 
@@ -597,8 +578,6 @@ export function Dashboard() {
       ? '所有小事，都在这里。'
     : activeView === 'status'
       ? `${state.petName}，今天也在陪你。`
-    : activeView === 'settings'
-      ? '把陪伴方式调成你喜欢的样子。'
       : `${greetingForHour(hour)}，慢慢来就好。`;
   const viewDescription = activeView === 'toolbox'
     ? activeCategory?.description ?? '本地优先的常用开发工具，不离开桌面也能快速处理数据。'
@@ -608,8 +587,6 @@ export function Dashboard() {
     ? '一次看看所有待办和重复提醒。'
     : activeView === 'status'
       ? `看看${state.petName}的状态，也可以叫她做个小动作。`
-    : activeView === 'settings'
-      ? '网站入口、角色、名字和提醒声音。'
       : `${state.petName}会帮你看着时间，不让重要的小事溜走。`;
   const viewKicker = activeView === 'toolbox'
     ? 'CLOUDYI TOOLBOX'
@@ -631,17 +608,19 @@ export function Dashboard() {
         activeView={activeView}
         activeCategory={activeToolCategory}
         petName={state.petName}
-        petMood={petMood}
-        petImageUrl={activeCharacter.imageUrl}
-        petLayout={activeCharacter.layout}
         todayCount={todayReminders.length}
         reminderCount={reminders.length}
-        onViewChange={setActiveView}
+        onViewChange={(view) => {
+          if (view === 'account' && activeView !== 'account') {
+            setWebsiteFocus(null);
+            setSettingsTab('appearance');
+          }
+          setActiveView(view);
+        }}
         onToolboxChange={(category) => {
           setActiveToolCategory(category);
           setActiveView('toolbox');
         }}
-        onCreateDemoReminder={createDemoReminder}
       />
 
       <main ref={contentRegion} className={styles.content}>
@@ -655,10 +634,6 @@ export function Dashboard() {
           </header>
         )}
 
-        {error && activeView === 'settings' && (
-          <div className={styles.errorMessage}>{error}</div>
-        )}
-
         {activeView === 'toolbox' ? (
           <Toolbox
             category={activeToolCategory}
@@ -667,20 +642,139 @@ export function Dashboard() {
         ) : activeView === 'account' ? (
           <WorkspaceCenterView
             state={state}
-            onPreferencesChange={(patch: {
-              workspaceTheme?: WorkspaceTheme;
-              workspaceTextSize?: WorkspaceTextSize;
-              openLastView?: boolean;
-            }) => updateSettings(patch)}
-          />
-        ) : activeView === 'status' || activeView === 'settings' ? (
-          <section
-            className={
-              activeView === 'settings' ? styles.settingsView : styles.statusView
-            }
+            tab={settingsTab}
+            onTabChange={(tab) => {
+              setWebsiteFocus(null);
+              setSettingsTab(tab);
+            }}
+            onPreferencesChange={updateSettings}
           >
-            {activeView === 'status' && (
-              <>
+            <div className={styles.settingsView}>
+              {error && <div role="alert" className={styles.errorMessage}>{error}</div>}
+              <WebsiteShortcutSettings saved={{ financeWebsiteUrl: state.financeWebsiteUrl, learningWebsiteUrl: state.learningWebsiteUrl }} />
+              <section className={styles.preferencesPanel}>
+                <div className={styles.sectionHeading}>
+                  <div><h2>名字与提醒声音</h2></div>
+                  <em>{settingsSaved || '设置会保存在本机'}</em>
+                </div>
+                <div className={styles.preferencesGrid}>
+                  <form className={styles.nameForm} onSubmit={savePetName}>
+                    <label htmlFor="pet-name">小助手名字</label>
+                    <div>
+                      <input
+                        id="pet-name"
+                        value={draftName}
+                        maxLength={16}
+                        onChange={(event) => setDraftName(event.target.value)}
+                        aria-label="小助手名字"
+                      />
+                      <button type="submit">保存名字</button>
+                    </div>
+                  </form>
+                  <div className={styles.soundToggles}>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={state.soundEnabled}
+                      className={state.soundEnabled ? styles.toggleActive : undefined}
+                      onClick={() => updateSettings({ soundEnabled: !state.soundEnabled })}
+                    >
+                      <i /><span><strong>提醒音</strong><small>到点播放提示音</small></span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={state.speechEnabled}
+                      className={state.speechEnabled ? styles.toggleActive : undefined}
+                      onClick={() => updateSettings({ speechEnabled: !state.speechEnabled })}
+                    >
+                      <i /><span><strong>语音播报</strong><small>朗读宠物名和事项</small></span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+              <section className={styles.characterPanel}>
+                <div className={styles.sectionHeading}>
+                  <div><h2>角色衣柜</h2></div>
+                  <em>当前：{activeCharacter.name}</em>
+                </div>
+
+                <div className={styles.characterUpload}>
+                  <label>
+                    <span>衣柜款式名称</span>
+                    <input
+                      value={characterName}
+                      maxLength={20}
+                      onChange={(event) => setCharacterName(event.target.value)}
+                      placeholder="例如：粉色小帽"
+                    />
+                  </label>
+                  <label>
+                    <span>图片类型</span>
+                    <select
+                      value={characterLayout}
+                      onChange={(event) => setCharacterLayout(
+                        event.target.value as CharacterLayout,
+                      )}
+                    >
+                      <option value="single">单张透明角色图</option>
+                      <option value="sheet">4×2 动作精灵图</option>
+                    </select>
+                  </label>
+                  <label className={styles.uploadButton}>
+                    <input
+                      type="file"
+                      accept="image/png,image/webp"
+                      disabled={isUploadingCharacter}
+                      onChange={uploadCharacter}
+                    />
+                    {isUploadingCharacter ? '正在加入…' : '上传并启用'}
+                  </label>
+                </div>
+                <p className={styles.characterHint}>
+                  支持 PNG/WebP，最大 4 MB。透明背景效果最好；单图会自动模拟动作，
+                  4×2 精灵图可使用专门的挥手、走路、跳跃与睡觉帧。
+                </p>
+
+                <div className={styles.characterGrid}>
+                  {characters.map((character) => (
+                    <article
+                      key={character.id}
+                      className={
+                        character.id === activeCharacter.id ? styles.activeCharacter : undefined
+                      }
+                    >
+                      <div
+                        className={character.layout === 'single' ? styles.singlePortrait : ''}
+                        style={{ backgroundImage: `url(${JSON.stringify(character.imageUrl)})` }}
+                      />
+                      <span>{character.layout === 'sheet' ? '4×2 动作' : '单图动画'}</span>
+                      <strong>{character.name}</strong>
+                      <div className={styles.characterActions}>
+                        <button
+                          type="button"
+                          disabled={character.id === activeCharacter.id}
+                          onClick={() => postHostMessage(
+                            'character.activate',
+                            { id: character.id },
+                          )}
+                        >
+                          {character.id === activeCharacter.id ? '使用中' : '换成她'}
+                        </button>
+                        {!character.builtIn && (
+                          <button type="button" onClick={() => deleteCharacter(character)}>
+                            删除
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </WorkspaceCenterView>
+        ) : activeView === 'status' ? (
+          <section className={styles.statusView}>
             <article className={styles.statusHero}>
               <div
                 className={`${styles.statusPortrait} ${
@@ -723,7 +817,7 @@ export function Dashboard() {
             <section className={styles.interactionPanel}>
               <div className={styles.sectionHeading}>
                 <div><span>INTERACTIONS</span><h2>和{state.petName}互动</h2></div>
-                <em>状态卡和桌面角色会同步响应</em>
+                <em>状态页和桌面角色会同步响应</em>
               </div>
               <div className={styles.actionGrid}>
                 <button
@@ -768,142 +862,10 @@ export function Dashboard() {
                 </button>
               </div>
             </section>
-              </>
-            )}
-
-            {activeView === 'settings' && (
-              <>
-            <WebsiteShortcutSettings saved={{ financeWebsiteUrl: state.financeWebsiteUrl, learningWebsiteUrl: state.learningWebsiteUrl }} />
-            <section className={styles.characterPanel}>
-              <div className={styles.sectionHeading}>
-                <div><span>CHARACTER CLOSET</span><h2>角色衣柜</h2></div>
-                <em>当前：{activeCharacter.name}</em>
-              </div>
-
-              <div className={styles.characterUpload}>
-                <label>
-                  <span>衣柜款式名称</span>
-                  <input
-                    value={characterName}
-                    maxLength={20}
-                    onChange={(event) => setCharacterName(event.target.value)}
-                    placeholder="例如：粉色小帽、经典小鼠"
-                  />
-                </label>
-                <label>
-                  <span>图片类型</span>
-                  <select
-                    value={characterLayout}
-                    onChange={(event) => setCharacterLayout(
-                      event.target.value as CharacterLayout,
-                    )}
-                  >
-                    <option value="single">单张透明角色图</option>
-                    <option value="sheet">4×2 动作精灵图</option>
-                  </select>
-                </label>
-                <label className={styles.uploadButton}>
-                  <input
-                    type="file"
-                    accept="image/png,image/webp"
-                    disabled={isUploadingCharacter}
-                    onChange={uploadCharacter}
-                  />
-                  {isUploadingCharacter ? '正在加入…' : '上传并启用'}
-                </label>
-              </div>
-              <p className={styles.characterHint}>
-                支持 PNG/WebP，最大 4 MB。透明背景效果最好；单图会自动模拟动作，
-                4×2 精灵图可使用专门的挥手、走路、跳跃与睡觉帧。
-              </p>
-
-              <div className={styles.characterGrid}>
-                {characters.map((character) => (
-                  <article
-                    key={character.id}
-                    className={
-                      character.id === activeCharacter.id ? styles.activeCharacter : undefined
-                    }
-                  >
-                    <div
-                      className={character.layout === 'single' ? styles.singlePortrait : ''}
-                      style={{ backgroundImage: `url(${JSON.stringify(character.imageUrl)})` }}
-                    />
-                    <span>{character.layout === 'sheet' ? '4×2 动作' : '单图动画'}</span>
-                    <strong>{character.name}</strong>
-                    <div className={styles.characterActions}>
-                      <button
-                        type="button"
-                        disabled={character.id === activeCharacter.id}
-                        onClick={() => postHostMessage(
-                          'character.activate',
-                          { id: character.id },
-                        )}
-                      >
-                        {character.id === activeCharacter.id ? '使用中' : '换成她'}
-                      </button>
-                      {!character.builtIn && (
-                        <button type="button" onClick={() => deleteCharacter(character)}>
-                          删除
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section className={styles.preferencesPanel}>
-              <div className={styles.sectionHeading}>
-                <div><span>PERSONALITY</span><h2>名字与提醒声音</h2></div>
-                <em>{settingsSaved || '设置会保存在本机'}</em>
-              </div>
-              <div className={styles.preferencesGrid}>
-                <form className={styles.nameForm} onSubmit={savePetName}>
-                  <label htmlFor="pet-name">小助手名字</label>
-                  <div>
-                    <input
-                      id="pet-name"
-                      value={draftName}
-                      maxLength={16}
-                      onChange={(event) => setDraftName(event.target.value)}
-                      aria-label="小助手名字"
-                    />
-                    <button type="submit">保存名字</button>
-                  </div>
-                </form>
-                <div className={styles.soundToggles}>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={state.soundEnabled}
-                    className={state.soundEnabled ? styles.toggleActive : undefined}
-                    onClick={() => updateSettings({ soundEnabled: !state.soundEnabled })}
-                  >
-                    <i /><span><strong>提醒音</strong><small>到点播放提示音</small></span>
-                  </button>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={state.speechEnabled}
-                    className={state.speechEnabled ? styles.toggleActive : undefined}
-                    onClick={() => updateSettings({ speechEnabled: !state.speechEnabled })}
-                  >
-                    <i /><span><strong>语音播报</strong><small>朗读宠物名和事项</small></span>
-                  </button>
-                </div>
-              </div>
-            </section>
-
-              </>
-            )}
-
-            {activeView === 'status' && (
             <article className={styles.statusTip}>
               <span>{state.petName}的小建议</span>
               <strong>{nextReminder ? `下一件事是“${nextReminder.title}”` : '今天没有紧急的事，记得喝水和伸展一下。'}</strong>
             </article>
-            )}
           </section>
         ) : (
           <>

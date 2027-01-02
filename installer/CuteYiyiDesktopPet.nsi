@@ -7,10 +7,10 @@ Unicode True
 !include "x64.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "1.12.1"
+  !define APP_VERSION "1.13.0"
 !endif
 !ifndef APP_FILE_VERSION
-  !define APP_FILE_VERSION "1.12.1.0"
+  !define APP_FILE_VERSION "1.13.0.0"
 !endif
 !ifndef APP_SOURCE
   !error "APP_SOURCE must point to the Release application directory."
@@ -233,7 +233,12 @@ Section "!${APP_NAME}" SecApplication
   File "${APP_SOURCE}\${APP_EXE}"
   RMDir /r "$INSTDIR\ui"
   SetOutPath "$INSTDIR\ui"
-  File /r /x "*.map" "${APP_SOURCE}\ui\*.*"
+  ; Ship only the selected built-in. Public builds lack the private image.
+  !if /FileExists "${APP_SOURCE}\ui\assets\private-default-girl.png"
+    File /r /x "*.map" /x "milo-sprite.png" "${APP_SOURCE}\ui\*.*"
+  !else
+    File /r /x "*.map" "${APP_SOURCE}\ui\*.*"
+  !endif
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 

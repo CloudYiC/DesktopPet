@@ -78,9 +78,12 @@ const { chromium } = require('playwright');
     await main.getByText('没有符合当前搜索的工具。', { exact: true }).waitFor();
     await search.fill('');
     assert.equal(await main.getByRole('article').count(), 17);
-    assert.equal(await sidebar.getByRole('button', { name: '10 秒后测试提醒', exact: true }).count(), 1, 'test-reminder entry is preserved, without triggering it');
+    const petNav = sidebar.getByRole('navigation', { name: '小助手功能' });
+    assert.deepEqual(await petNav.locator('button > span').allTextContents(), ['今天', '全部事项', '可爱依依状态']);
+    assert.equal(await sidebar.getByRole('button', { name: /10 秒后测试提醒|可爱依依现在|^设置$/ }).count(), 0);
+    assert.equal(await sidebar.getByRole('button', { name: /^助手设置/ }).count(), 1);
     assert.deepEqual(errors, [], 'no uncaught browser errors');
-    console.log('PASS: search-first home at four sizes/two text sizes; sidebar filters, typing, Ctrl+K, direct-open and reminder entry.');
+    console.log('PASS: search-first home at four sizes/two text sizes; sidebar filters, typing, Ctrl+K, direct-open and simplified pet navigation.');
     console.log(`Screenshots: ${output}`);
   } finally {
     await context.close();

@@ -1,14 +1,15 @@
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import packageInfo from '../../package.json';
 import { AskServiceSettings } from '../assistant/AskServiceSettings';
 import { READY_TOOL_COUNT } from '../toolbox/catalog';
 import type { AppState, WorkspaceTextSize, WorkspaceTheme } from '../types';
 import styles from './ShellViews.module.scss';
 
-type WorkbenchCenterTab = 'appearance' | 'storage' | 'ai' | 'about';
+export type WorkbenchCenterTab = 'appearance' | 'pet' | 'storage' | 'ai' | 'about';
 
 const WORKBENCH_CENTER_TABS: { id: WorkbenchCenterTab; label: string; glyph: string }[] = [
   { id: 'appearance', label: '常规', glyph: '◐' },
+  { id: 'pet', label: '桌面依依', glyph: '♡' },
   { id: 'storage', label: '本机数据', glyph: '▤' },
   { id: 'ai', label: 'AI 服务', glyph: '✧' },
   { id: 'about', label: '关于', glyph: 'i' },
@@ -16,6 +17,9 @@ const WORKBENCH_CENTER_TABS: { id: WorkbenchCenterTab; label: string; glyph: str
 
 interface WorkspaceCenterViewProps {
   state: AppState;
+  tab: WorkbenchCenterTab;
+  onTabChange(tab: WorkbenchCenterTab): void;
+  children: ReactNode;
   onPreferencesChange(patch: {
     workspaceTheme?: WorkspaceTheme;
     workspaceTextSize?: WorkspaceTextSize;
@@ -24,8 +28,7 @@ interface WorkspaceCenterViewProps {
 }
 
 /** Local-first settings center containing only operational preferences. */
-export function WorkspaceCenterView({ state, onPreferencesChange }: WorkspaceCenterViewProps) {
-  const [tab, setTab] = useState<WorkbenchCenterTab>('appearance');
+export function WorkspaceCenterView({ state, onPreferencesChange, tab, onTabChange, children }: WorkspaceCenterViewProps) {
   const customCharacters = state.characters.filter((character) => !character.builtIn).length;
 
   return (
@@ -42,7 +45,7 @@ export function WorkspaceCenterView({ state, onPreferencesChange }: WorkspaceCen
               className={tab === item.id ? styles.centerTabActive : undefined}
               aria-selected={tab === item.id}
               tabIndex={tab === item.id ? 0 : -1}
-              onClick={() => setTab(item.id)}
+              onClick={() => onTabChange(item.id)}
               onKeyDown={(event) => {
                 const total = WORKBENCH_CENTER_TABS.length;
                 const next = event.key === 'ArrowRight' ? (index + 1) % total
@@ -50,7 +53,7 @@ export function WorkspaceCenterView({ state, onPreferencesChange }: WorkspaceCen
                     : event.key === 'Home' ? 0 : event.key === 'End' ? total - 1 : null;
                 if (next === null) return;
                 event.preventDefault();
-                setTab(WORKBENCH_CENTER_TABS[next].id);
+                onTabChange(WORKBENCH_CENTER_TABS[next].id);
                 event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
               }}
             >
@@ -106,6 +109,7 @@ export function WorkspaceCenterView({ state, onPreferencesChange }: WorkspaceCen
             </SettingsPane>
           )}
 
+          {tab === 'pet' && children}
           {tab === 'storage' && (
             <SettingsPane title="本机数据">
               <div className={styles.summaryCards}>

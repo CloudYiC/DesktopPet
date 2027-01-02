@@ -1,7 +1,6 @@
 $ink: var(--theme-ink);
 $muted: var(--theme-muted);
 $paper: var(--theme-paper);
-$sand: var(--theme-sand);
 $teal: var(--theme-primary);
 $teal-dark: var(--theme-primary-deep);
 
@@ -134,66 +133,6 @@ $teal-dark: var(--theme-primary-deep);
   .activeNav { color: $teal-dark; background: #e5f2ef; }
   .activeNav > i,
   button:hover > i { color: $teal-dark; }
-}
-
-.petCard {
-  position: relative;
-  display: grid;
-  width: calc(100% - 8px);
-  margin: 7px 4px 0;
-  min-height: 60px;
-  padding: 10px;
-  align-items: center;
-  grid-template-columns: 38px 1fr;
-  gap: 9px;
-  color: inherit;
-  cursor: pointer;
-  background: $sand;
-  border: 1px solid rgba(107, 79, 59, 0.07);
-  border-radius: 13px;
-  text-align: left;
-
-  > i {
-    width: 38px;
-    height: 38px;
-    background-image: url('/assets/milo-sprite.png');
-    background-repeat: no-repeat;
-    background-position: 0 0;
-    background-size: 400% 200%;
-    border-radius: 11px;
-  }
-
-  span small,
-  span strong { display: block; }
-  span small { color: $muted; font-size: 0.75rem; line-height: 1.35; }
-  span strong { margin-top: 3px; color: $ink; font-size: 0.8125rem; line-height: 1.35; }
-
-  > em {
-    position: absolute;
-    top: 9px;
-    right: 9px;
-    width: 6px;
-    height: 6px;
-    background: #46b77c;
-    border: 2px solid $paper;
-    border-radius: 50%;
-  }
-}
-
-.singlePortrait { background-position: center bottom !important; background-size: contain !important; }
-
-.testReminder {
-  width: calc(100% - 8px);
-  margin: 6px 4px 0;
-  min-height: 36px;
-  padding: 8px;
-  color: $teal-dark;
-  cursor: pointer;
-  background: transparent;
-  border: 1px dashed rgba(22, 139, 133, 0.25);
-  border-radius: 10px;
-  font-size: 0.75rem;
-  font-weight: 700;
 }
 
 .sidebarBottom {

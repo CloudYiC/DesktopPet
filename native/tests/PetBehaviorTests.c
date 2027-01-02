@@ -13,6 +13,31 @@
   } \
 } while (0)
 
+static int test_character_selection(void) {
+  const cloudyi_pet_character* full = cloudyi_pet_builtin(1);
+  const cloudyi_pet_character* fallback = cloudyi_pet_builtin(0);
+  int packaged;
+  CHECK(!strcmp(full->id, "builtin-girl") && !strcmp(full->layout, "single"));
+  CHECK(!strcmp(full->image_url, "https://milo.local/assets/private-default-girl.png"));
+  CHECK(!strcmp(fallback->id, "builtin") && !strcmp(fallback->layout, "sheet"));
+  CHECK(!strcmp(fallback->image_url, "https://milo.local/assets/milo-sprite.png"));
+  CHECK(cloudyi_pet_reserved_id(full->id) && cloudyi_pet_reserved_id(fallback->id));
+  CHECK(!cloudyi_pet_reserved_id("character-100"));
+  for (packaged = 0; packaged <= 1; ++packaged) {
+    const char* expected = packaged ? "builtin-girl" : "builtin";
+    /* First launch, old manually selected default, and deleted uploads. */
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, NULL, 0), expected));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "", 0), expected));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "builtin", 0), expected));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "builtin-girl", 0), expected));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "character-100", 0), expected));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "character-100", 1), "character-100"));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "builtin", 1), expected));
+    CHECK(!strcmp(cloudyi_pet_resolve_id(packaged, "builtin-girl", 1), expected));
+  }
+  return 0;
+}
+
 static int test_visibility_truth_table(void) {
   int workspace, manual, presenting;
   for (workspace = 0; workspace <= 1; ++workspace) {
@@ -202,8 +227,8 @@ static int test_dpi_menu_restore_anchor(void) {
 }
 
 int main(void) {
-  if (test_visibility_truth_table() || test_workspace_transitions() ||
+  if (test_character_selection() || test_visibility_truth_table() || test_workspace_transitions() ||
       test_shortcut_urls() || test_menu_geometry() || test_dpi_menu_restore_anchor()) return 1;
-  puts("PASS pet behavior: visibility/manual hide/reminders, HTTP(S) shortcut boundaries, DPI menu positioning.");
+  puts("PASS pet behavior: character selection, visibility/manual hide/reminders, HTTP(S) shortcut boundaries, DPI menu positioning.");
   return 0;
 }

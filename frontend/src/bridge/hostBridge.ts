@@ -1,3 +1,4 @@
+import { builtInCharacter } from '../pet/characters';
 import type {
   AppState,
   CharacterLayout,
@@ -78,16 +79,8 @@ let mockState: AppState = {
   speechEnabled: false,
   financeWebsiteUrl: '',
   learningWebsiteUrl: '',
-  characters: [
-    {
-      id: 'builtin',
-      name: '经典小鼠',
-      imageUrl: '/assets/milo-sprite.png',
-      layout: 'sheet',
-      builtIn: true,
-    },
-  ],
-  activeCharacterId: 'builtin',
+  characters: [builtInCharacter],
+  activeCharacterId: builtInCharacter.id,
   workspaceTheme: 'warm',
   workspaceTextSize: 'comfortable',
   openLastView: true,
@@ -246,7 +239,7 @@ function handleMockMessage(message: HostMessage<Record<string, unknown>>) {
           (character) => character.builtIn || character.id !== id,
         ),
         activeCharacterId: mockState.activeCharacterId === id
-          ? 'builtin'
+          ? builtInCharacter.id
           : mockState.activeCharacterId,
       };
       emitMockState();

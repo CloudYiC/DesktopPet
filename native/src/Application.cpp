@@ -552,7 +552,7 @@ Application::Application(HINSTANCE instance) : instance_(instance) {
   } catch (const std::exception&) {
     hasPetPosition_ = false;
     characters_.clear();
-    activeCharacterId_ = DefaultCharacterId();
+    activeCharacterId_ = ResolveCharacterId("");
   }
 }
 
@@ -590,7 +590,7 @@ int Application::Run(int) {
   petWindow_->Show();
   if (showDashboardOnStart_) {
     ShowDashboard();
-    const std::string marker = "CuteYiyiDesktopPet 1.12.1";
+    const std::string marker = "CuteYiyiDesktopPet 1.13.0";
     WriteBinaryFile(onboardingMarker_, marker.data(), marker.size());
   }
 
@@ -907,7 +907,7 @@ void Application::HandleWebMessage(WebViewWindow& source,
       const std::string previousActiveId = activeCharacterId_;
       characters_.erase(character);
       if (activeCharacterId_ == id) {
-        activeCharacterId_ = DefaultCharacterId();
+        activeCharacterId_ = ResolveCharacterId("");
       }
       try {
         SaveCharacters();
@@ -2447,20 +2447,12 @@ nlohmann::json Application::BuildState() {
     items.push_back(ReminderToJson(reminder));
   }
   nlohmann::json characters = nlohmann::json::array();
-  if (HasPackagedGirl()) {
-    characters.push_back(
-        {{"id", "builtin-girl"},
-         {"name", "粉色依依"},
-         {"imageUrl",
-          "https://milo.local/assets/private-default-girl.png"},
-         {"layout", "single"},
-         {"builtIn", true}});
-  }
+  const auto* builtIn = cloudyi_pet_builtin(HasPackagedGirl());
   characters.push_back(
-      {{"id", "builtin"},
-       {"name", "经典小鼠"},
-       {"imageUrl", "https://milo.local/assets/milo-sprite.png"},
-       {"layout", "sheet"},
+      {{"id", builtIn->id},
+       {"name", builtIn->name},
+       {"imageUrl", builtIn->image_url},
+       {"layout", builtIn->layout},
        {"builtIn", true}});
   for (const CharacterProfile& character : characters_) {
     characters.push_back(
@@ -2507,6 +2499,7 @@ void Application::LoadCharacters() {
             item.value("fileName", ""),
             item.value("layout", "single")};
         if (!IsSafeCharacterId(character.id) ||
+            cloudyi_pet_reserved_id(character.id.c_str()) ||
             !IsValidCharacterName(character.name) ||
             (character.layout != "single" && character.layout != "sheet") ||
             character.fileName.empty()) {
@@ -2537,28 +2530,9 @@ void Application::LoadCharacters() {
   }
 
   std::string active;
-  const bool hasValidActive =
-      reminders_.GetSetting("characters.active", active) &&
-      HasCharacter(active);
-  std::string packagedGirlDefaultApplied;
-  const bool shouldApplyPackagedGirlDefault =
-      HasPackagedGirl() &&
-      (!reminders_.GetSetting("characters.packagedGirlDefaultApplied",
-                              packagedGirlDefaultApplied) ||
-       packagedGirlDefaultApplied != "1");
-
-  // Releases before 0.11.3 stored the mouse as the default. Upgrade that old
-  // default once, but preserve a user-imported active character. The marker
-  // lets a later deliberate switch back to the mouse survive future launches.
-  if (shouldApplyPackagedGirlDefault) {
-    activeCharacterId_ = hasValidActive && active != "builtin"
-                             ? active
-                             : "builtin-girl";
-    reminders_.SetSetting("characters.active", activeCharacterId_);
-    reminders_.SetSetting("characters.packagedGirlDefaultApplied", "1");
-  } else {
-    activeCharacterId_ = hasValidActive ? active : DefaultCharacterId();
-  }
+  reminders_.GetSetting("characters.active", active);
+  // An old one-time migration marker must not make the retired mouse valid.
+  activeCharacterId_ = ResolveCharacterId(active);
 
   if (!redundantCharacterFiles.empty()) {
     SaveCharacters();
@@ -2567,6 +2541,8 @@ void Application::LoadCharacters() {
          file != redundantCharacterFiles.end(); ++file) {
       DeleteFileIfExists(*file);
     }
+  } else if (active != activeCharacterId_) {
+    reminders_.SetSetting("characters.active", activeCharacterId_);
   }
 }
 
@@ -2583,23 +2559,18 @@ void Application::SaveCharacters() {
 }
 
 bool Application::HasCharacter(const std::string& id) const {
-  if (id == "builtin") {
-    return true;
-  }
-  if (id == "builtin-girl") {
-    return HasPackagedGirl();
-  }
-  return std::any_of(
-      characters_.begin(), characters_.end(),
-      [&id](const CharacterProfile& character) { return character.id == id; });
+  return id == ResolveCharacterId(id);
 }
 
 bool Application::HasPackagedGirl() const {
   return PathExists(JoinPath(uiDirectory_, kPackagedGirlRelativePath));
 }
 
-std::string Application::DefaultCharacterId() const {
-  return HasPackagedGirl() ? "builtin-girl" : "builtin";
+std::string Application::ResolveCharacterId(const std::string& requested) const {
+  const bool uploaded = std::any_of(
+      characters_.begin(), characters_.end(),
+      [&requested](const CharacterProfile& item) { return item.id == requested; });
+  return cloudyi_pet_resolve_id(HasPackagedGirl(), requested.c_str(), uploaded);
 }
 
 void Application::SendError(WebViewWindow& target,

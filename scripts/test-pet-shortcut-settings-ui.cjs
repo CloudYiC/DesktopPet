@@ -12,8 +12,8 @@ const { chromium } = require('playwright');
     const app = {
       reminders: [], now: Date.now(), petName: '可爱依依', soundEnabled: false, speechEnabled: false,
       financeWebsiteUrl: '', learningWebsiteUrl: '',
-      characters: [{ id: 'builtin', name: '经典小鼠', imageUrl: '/assets/milo-sprite.png', layout: 'sheet', builtIn: true }],
-      activeCharacterId: 'builtin', workspaceTheme: 'warm', workspaceTextSize: 'comfortable', openLastView: true,
+      characters: [{ id: 'builtin-girl', name: '粉色依依', imageUrl: '/assets/app-icon.png', layout: 'single', builtIn: true }],
+      activeCharacterId: 'builtin-girl', workspaceTheme: 'warm', workspaceTextSize: 'comfortable', openLastView: true,
       lastDashboardView: 'status', lastToolCategory: '',
     };
     const fixture = window.__shortcutsFixture = { app, requests: [], saved: 0, syncCount: 0, failNext: false };
@@ -56,7 +56,8 @@ const { chromium } = require('playwright');
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const card = () => page.getByTestId('pet-website-settings');
+  const settings = page.getByTestId('assistant-settings');
+  const card = () => settings.getByTestId('pet-website-settings');
   const finance = () => card().getByLabel('我的理财', { exact: true });
   const learning = () => card().getByLabel('个人学习', { exact: true });
   const save = () => card().getByRole('button', { name: '保存入口', exact: true });
@@ -68,6 +69,8 @@ const { chromium } = require('playwright');
     await card().waitFor();
     await page.waitForFunction(() => window.__shortcutsFixture.syncCount > 0);
     await page.waitForFunction(() => document.activeElement?.id === 'learning-website-url');
+    assert.equal(await settings.getByRole('tab', { name: '桌面依依', selected: true }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: /助手设置/ }).getAttribute('aria-current'), 'page');
     assert.equal(await learning().evaluate((element) => element === document.activeElement), true, 'pending shortcut beats restored status page and focuses the requested field');
     assert.equal(await page.getByText('自动收起', { exact: true }).count(), 0, 'auto tuck settings are absent');
     assert.equal(await finance().inputValue(), '');
@@ -103,6 +106,16 @@ const { chromium } = require('playwright');
     await finance().fill(''); await learning().fill(''); await save().click();
     await page.waitForFunction(() => window.__shortcutsFixture.saved === 3);
     assert.deepEqual(await page.evaluate(() => [window.__shortcutsFixture.app.financeWebsiteUrl, window.__shortcutsFixture.app.learningWebsiteUrl]), ['', ''], 'empty fields clear both optional entries');
+    const beforeGear = await saveCount();
+    await settings.getByRole('tab', { name: '常规', exact: true }).click();
+    await card().waitFor({ state: 'detached' });
+    // The desktop gear does not specify a website; it still opens the proper tab.
+    await page.evaluate(() => window.__shortcutsFixture.emit('workspace.shortcuts.open', {}));
+    await page.waitForFunction(() => document.activeElement?.id === 'finance-website-url');
+    assert.equal(await settings.getByRole('tab', { name: '桌面依依', selected: true }).count(), 1);
+    await page.evaluate(() => window.__shortcutsFixture.emit('workspace.shortcuts.open', { shortcut: 'learning' }));
+    await page.waitForFunction(() => document.activeElement?.id === 'learning-website-url');
+    assert.equal(await saveCount(), beforeGear, 'opening settings and moving focus do not save any drafts');
     await page.evaluate(() => window.__shortcutsFixture.emit('workspace.toolbox.open'));
     await card().waitFor({ state: 'detached' });
     await page.getByPlaceholder(/搜索工具/).waitFor();
