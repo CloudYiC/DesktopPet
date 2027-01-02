@@ -662,7 +662,6 @@ export function Dashboard() {
         {activeView === 'toolbox' ? (
           <Toolbox
             category={activeToolCategory}
-            onOpenCategory={(category) => setActiveToolCategory(category)}
             onWorkspaceChange={scrollContentToTop}
           />
         ) : activeView === 'account' ? (

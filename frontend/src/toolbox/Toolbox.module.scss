@@ -3,121 +3,13 @@ $ink: palette.$ink;
 $muted: palette.$muted;
 $paper: palette.$paper;
 $sand: palette.$surface;
-$teal: palette.$primary;
 $teal-dark: palette.$deep;
-$peach: var(--theme-accent);
 
 .toolbox {
   @include palette.workspace;
   display: grid;
   gap: 16px;
   padding-bottom: 28px;
-}
-
-.categoryStrip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-
-  button {
-    display: grid;
-    min-width: 0;
-    min-height: 64px;
-    padding: 12px 14px;
-    align-items: center;
-    grid-template-columns: 36px 1fr auto;
-    gap: 10px;
-    color: inherit;
-    cursor: pointer;
-    background: color-mix(in srgb, $paper 88%, transparent);
-    border: 1px solid rgba(86, 66, 52, 0.08);
-    border-radius: 15px;
-    text-align: left;
-    transition: 160ms ease;
-
-    &:hover {
-      border-color: rgba(22, 139, 133, 0.25);
-      box-shadow: 0 8px 20px rgba(70, 58, 49, 0.07);
-      transform: translateY(-1px);
-    }
-
-    i {
-      display: grid;
-      width: 36px;
-      height: 36px;
-      place-items: center;
-      color: $teal-dark;
-      background: #e7f2ef;
-      border-radius: 11px;
-      font-size: 0.75rem;
-      font-style: normal;
-      font-weight: 800;
-    }
-
-    span,
-    strong,
-    small {
-      display: block;
-      min-width: 0;
-    }
-
-    strong {
-      overflow: hidden;
-      color: $ink;
-      font-size: 0.75rem;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    small {
-      margin-top: 3px;
-      color: $muted;
-      font-size: 0.6875rem;
-      line-height: 1.45;
-    }
-
-    em {
-      color: #b9aaa0;
-      font-size: 1.125rem;
-      font-style: normal;
-    }
-  }
-}
-
-.catalogHeading {
-  display: flex;
-  margin-top: 4px;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-
-  span {
-    color: $teal;
-    font-size: 0.6875rem;
-    font-weight: 800;
-    letter-spacing: 0.22em;
-  }
-
-  h2 {
-    margin: 5px 0 3px;
-    color: $ink;
-    font-family: Georgia, "Noto Serif SC", serif;
-    font-size: 1.25rem;
-    font-weight: 600;
-  }
-
-  p {
-    margin: 0;
-    color: $muted;
-    font-size: 0.6875rem;
-  }
-
-  em {
-    color: $muted;
-    font-size: 0.6875rem;
-    font-style: normal;
-    white-space: nowrap;
-  }
 }
 
 .catalogToolbar {
@@ -130,7 +22,7 @@ $peach: var(--theme-accent);
     min-height: 42px;
     padding: 0 13px;
     align-items: center;
-    grid-template-columns: 22px 1fr auto;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
     gap: 8px;
     background: $paper;
     border: 1px solid rgba(86, 66, 52, 0.1);
@@ -227,18 +119,14 @@ $peach: var(--theme-accent);
 
 .emptyCatalog { grid-column: 1 / -1; margin: 0; padding: 34px; color: $muted; background: $paper; border-radius: 14px; font-size: 0.75rem; text-align: center; }
 
-.toolGrid article, .catalogToolbar label, .categoryStrip button { border-color: palette.$line; box-shadow: 0 3px 10px #24354a08; }
-.toolGrid article:hover, .categoryStrip button:hover { border-color: #a5ceca; box-shadow: 0 7px 18px #24354a10; }
-.toolGlyph, .categoryStrip button i { color: palette.$blue; background: palette.$blue-soft; }
+.toolGrid article, .catalogToolbar label { border-color: palette.$line; box-shadow: 0 3px 10px #24354a08; }
+.toolGrid article:hover { border-color: #a5ceca; box-shadow: 0 7px 18px #24354a10; }
+.toolGlyph { color: palette.$blue; background: palette.$blue-soft; }
 .catalogToolbar label kbd { background: $sand; }
 .toolActions > button { color: palette.$teal; background: #f3faf8; border-color: #c9e2dc; }
 .toolActions > button:hover:not(:disabled) { color: $teal-dark; background: palette.$teal-soft; border-color: #a5ceca; }
 
 
 @media (max-width: 840px) {
-  .categoryStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolGrid { grid-template-columns: 1fr; }
-}
-@media (max-width: 680px) {
-  .categoryStrip { grid-template-columns: 1fr; }
 }

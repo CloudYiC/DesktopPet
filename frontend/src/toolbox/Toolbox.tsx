@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  categoryById,
-  TOOL_CATEGORIES,
   TOOL_DEFINITIONS,
   resolveToolId,
   textModeForQuery,
@@ -28,17 +26,15 @@ import { CoordinatesWorkspace } from './CoordinatesWorkspace';
 
 interface ToolboxProps {
   category: ToolCategoryId | null;
-  onOpenCategory(category: ToolCategoryId): void;
   onWorkspaceChange(): void;
 }
 
 /** CloudYi tool catalog and workbench embedded in the pet dashboard. */
-export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: ToolboxProps) {
+export function Toolbox({ category, onWorkspaceChange }: ToolboxProps) {
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
   const activeTool = TOOL_DEFINITIONS.find((tool) => tool.id === resolveToolId(activeToolId)) ?? null;
-  const selectedCategory = categoryById(category);
   const visibleTools = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('zh-CN');
     return toolsForCategory(category).filter((tool) => {
@@ -59,6 +55,8 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
   }, [activeToolId, onWorkspaceChange]);
 
   useEffect(() => {
+    if (activeTool) return;
+    if (!category) searchInput.current?.focus({ preventScroll: true });
     const focusSearch = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'k') {
         event.preventDefault();
@@ -67,7 +65,7 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
     };
     window.addEventListener('keydown', focusSearch);
     return () => window.removeEventListener('keydown', focusSearch);
-  }, []);
+  }, [activeTool, category]);
 
   if (activeTool) {
     const props = { tool: activeTool, onBack: () => setActiveToolId(null) };
@@ -96,31 +94,14 @@ export function Toolbox({ category, onOpenCategory, onWorkspaceChange }: Toolbox
 
   return (
     <section className={styles.toolbox}>
-      {!selectedCategory && (
-        <div className={styles.categoryStrip}>
-          {TOOL_CATEGORIES.map((item) => (
-            <button key={item.id} type="button" onClick={() => onOpenCategory(item.id)}>
-              <i>{item.glyph}</i>
-              <span><strong>{item.label}</strong><small>{toolsForCategory(item.id).length} 个工具</small></span>
-              <em>›</em>
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className={styles.catalogToolbar}>
         <label>
-          <span>⌕</span>
-          <input ref={searchInput} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索工具…" />
+          <span aria-hidden="true">⌕</span>
+          <input ref={searchInput} type="search" aria-label="搜索工具" aria-keyshortcuts="Control+K"
+            value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索工具…" />
           <kbd>Ctrl K</kbd>
         </label>
       </div>
-
-      {!selectedCategory && (
-        <div className={styles.catalogHeading}>
-          <div><span>TOOL CATALOG</span><h2>全部工具</h2><p>所有内置工具均可直接打开使用。</p></div>
-        </div>
-      )}
 
       <div className={styles.toolGrid}>
         {visibleTools.map((tool) => {

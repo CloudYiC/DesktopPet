@@ -10,7 +10,6 @@ export interface ToolCategory {
   label: string;
   shortLabel: string;
   description: string;
-  glyph: string;
 }
 
 export type ToolRuntime = 'c-core' | 'react' | 'native-system';
@@ -27,10 +26,10 @@ export interface ToolDefinition {
 }
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
-  { id: 'data', label: '数据处理', shortLabel: '数据处理', description: '格式化、检查、编码并转换代码和结构化数据。', glyph: '01' },
-  { id: 'network', label: '网络与协议', shortLabel: '网络协议', description: '分析 URL、协议、载荷和请求数据。', glyph: '◎' },
-  { id: 'system', label: '系统工具', shortLabel: '系统工具', description: '滚动长截图、查看设备环境、管理软件和端口、定位与换算坐标。', glyph: '▣' },
-  { id: 'file-conversion', label: '文件处理', shortLabel: '文件处理', description: '预览、调整并转换本地图片文件。', glyph: '⇄' },
+  { id: 'data', label: '数据处理', shortLabel: '数据处理', description: '格式化、检查、编码并转换代码和结构化数据。' },
+  { id: 'network', label: '网络与协议', shortLabel: '网络协议', description: '分析 URL、协议、载荷和请求数据。' },
+  { id: 'system', label: '系统工具', shortLabel: '系统工具', description: '滚动长截图、查看设备环境、管理软件和端口、定位与换算坐标。' },
+  { id: 'file-conversion', label: '文件处理', shortLabel: '文件处理', description: '预览、调整并转换本地图片文件。' },
 ];
 
 // Keep the original IDs for request routing, pane preferences and chat histories.

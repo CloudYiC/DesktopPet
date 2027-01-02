@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
     const sidebar = page.getByRole('complementary').first();
     const main = page.getByRole('main').last();
     await sidebar.getByRole('button', { name: /^工具首页/ }).click();
-    const search = main.getByPlaceholder('搜索工具…', { exact: true });
+    const search = main.getByRole('searchbox', { name: '搜索工具', exact: true });
     await search.waitFor();
     for (const viewport of [{ width: 1280, height: 762 }, { width: 1920, height: 1040 }, { width: 1024, height: 640 }, { width: 760, height: 560 }]) {
       await page.setViewportSize(viewport);
@@ -40,11 +40,13 @@ const { chromium } = require('playwright');
           const name = brand.querySelector('strong').getBoundingClientRect();
           return { topGap: firstBox.top - box.top, leftGap: firstBox.left - box.left,
             contentWidth: area.clientWidth, scrollWidth: area.scrollWidth,
-            firstText: first.innerText, categories: first.querySelectorAll('button').length,
+            startsWithSearch: !!first.querySelector('input[type=search]'),
+            listGap: area.querySelector('article').getBoundingClientRect().top - firstBox.bottom,
             brandCenterDelta: Math.abs((mark.top + mark.bottom) / 2 - (name.top + name.bottom) / 2) };
         });
-        assert.equal(geometry.categories, 4, `${label}: all category cards are the first content`);
-        assert.match(geometry.firstText, /数据处理/);
+        assert.ok(geometry.startsWithSearch, `${label}: search is the first content`);
+        assert.ok(geometry.listGap >= 0 && geometry.listGap <= 20, `${label}: tools immediately follow search`);
+        assert.equal(await main.getByRole('button', { name: /数据处理|网络与协议|系统工具|文件处理/ }).count(), 0);
         assert.ok(geometry.topGap >= 10 && geometry.topGap <= 20, `${label}: no empty hero gap remains (${geometry.topGap}px)`);
         assert.ok(geometry.leftGap >= 12 && geometry.leftGap <= 20, `${label}: standard content inset remains`);
         assert.ok(geometry.scrollWidth <= geometry.contentWidth + 1, `${label}: no page-wide horizontal overflow`);
@@ -54,6 +56,7 @@ const { chromium } = require('playwright');
       }
     }
     await page.setViewportSize({ width: 1280, height: 762 });
+    await search.blur();
     await page.keyboard.press('Control+k');
     assert.equal(await search.evaluate((element) => element === document.activeElement), true, 'search shortcut remains available');
     await search.fill('JSON');
@@ -62,13 +65,22 @@ const { chromium } = require('playwright');
     await page.getByRole('heading', { name: '文本处理', exact: true }).waitFor();
     await page.getByRole('button', { name: '← 返回工具列表', exact: true }).click();
     await search.fill('');
-    await main.getByRole('button', { name: /网络与协议/ }).click();
-    assert.equal(await main.getByRole('article').count(), 6, 'category navigation still filters the catalog');
+    for (const [name, count] of [['数据处理', 5], ['网络协议', 6], ['系统工具', 5], ['文件处理', 1]]) {
+      await sidebar.getByRole('button', { name, exact: true }).click();
+      assert.equal(await main.getByRole('article').count(), count, name + ': sidebar still filters the catalog');
+    }
     await sidebar.getByRole('button', { name: /^工具首页/ }).click();
     assert.equal(await main.getByRole('article').count(), 17, 'home navigation restores every tool');
+    assert.ok(await search.evaluate(element => document.activeElement === element), 'home is ready to type');
+    await page.keyboard.type('mqtt');
+    assert.equal(await main.getByRole('article').count(), 1);
+    await search.fill('没有这样的工具');
+    await main.getByText('没有符合当前搜索的工具。', { exact: true }).waitFor();
+    await search.fill('');
+    assert.equal(await main.getByRole('article').count(), 17);
     assert.equal(await sidebar.getByRole('button', { name: '10 秒后测试提醒', exact: true }).count(), 1, 'test-reminder entry is preserved, without triggering it');
     assert.deepEqual(errors, [], 'no uncaught browser errors');
-    console.log('PASS: compact home and centered brand at four client sizes/two text sizes; categories, search, direct-open and reminder entry preserved.');
+    console.log('PASS: search-first home at four sizes/two text sizes; sidebar filters, typing, Ctrl+K, direct-open and reminder entry.');
     console.log(`Screenshots: ${output}`);
   } finally {
     await context.close();
